@@ -40,6 +40,7 @@ export function GenerationFailure({ product, onRetry, onBack }: { product: Produ
   const fields = [
     ['Product Name', product.name], ['Product Description', product.description],
     ['Product Image', product.image?.name ?? 'No image selected'], ['Selling Point Keywords', product.keywords],
+    ['Reference Video URLs', product.referenceUrls.filter(url => url.trim()).join('\n')],
     ['Must Mention', product.mustMention], ['Hashtags', product.hashtags], ['Colors/Sizes', product.variants],
   ]
   return <Page className="max-w-[480px] py-10">

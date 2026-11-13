@@ -1,14 +1,17 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Actions, Button, Field, Heading, Page, Panel, SectionTitle } from '../components/ui'
+import { isShortDescription, referenceError } from '../features/brief/validation'
 import { briefFormat, type ProductInput as Product } from '../features/brief/model'
 
 export function ProductInput({ product, onChange, onImage, onBack, onGenerate }: {
-  product: Product; onChange: (product: Product) => void; onImage: (file: File) => void; onBack: () => void; onGenerate: () => void
+  product: Product; onChange: (product: Product) => void; onImage: (file: File) => Promise<void>; onBack: () => void; onGenerate: () => void
 }) {
   const [submitted, setSubmitted] = useState(false)
   const [imageError, setImageError] = useState('')
+  const [savingImage, setSavingImage] = useState(false)
+  const clarification = useRef<HTMLDialogElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const update = (key: keyof Omit<Product, 'image'>) => (value: string) => onChange({ ...product, [key]: value })
+  const update = (key: keyof Omit<Product, 'image' | 'referenceUrls'>) => (value: string) => onChange({ ...product, [key]: value })
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -18,11 +21,18 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate }:
       document.getElementById(missing)?.focus()
       return
     }
+    const invalidUrl = product.referenceUrls.findIndex(value => referenceError(value))
+    if (invalidUrl !== -1) {
+      document.getElementById('input-reference-' + invalidUrl)?.focus()
+      return
+    }
+    if (savingImage) return
     if (imageError) {
       document.getElementById('choose-image')?.focus()
       return
     }
-    onGenerate()
+    if (isShortDescription(product.description)) clarification.current?.showModal()
+    else onGenerate()
   }
 
   return <Page className="max-w-[1200px] py-10">
@@ -36,7 +46,7 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate }:
           <div className="grid gap-2">
             <p id="image-label" className="text-sm leading-[17px] font-medium">Product Image (optional)</p>
             <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border border-dashed border-control px-4 py-3">
-              <input ref={fileInput} type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden aria-labelledby="image-label" onChange={event => {
+              <input ref={fileInput} type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden aria-labelledby="image-label" onChange={async event => {
                 const file = event.currentTarget.files?.[0]
                 event.currentTarget.value = ''
                 if (!file) return
@@ -45,11 +55,18 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate }:
                   return
                 }
                 setImageError('')
-                onImage(file)
+                setSavingImage(true)
+                try {
+                  await onImage(file)
+                } catch {
+                  setImageError('The image couldn’t be saved on this device. Choose it again or dismiss this message to continue.')
+                } finally {
+                  setSavingImage(false)
+                }
               }} />
-              <Button id="choose-image" small onClick={() => fileInput.current?.click()} aria-describedby="image-status">Choose image</Button>
-              <p id="image-status" className="min-w-0 text-[13px] break-all text-muted" aria-live="polite">{product.image?.name ?? 'No image selected · JPG or PNG'}</p>
-              {product.image && <button type="button" className="text-[13px] underline" onClick={() => { setImageError(''); onChange({ ...product, image: null }) }}>Remove image</button>}
+              <Button id="choose-image" small disabled={savingImage} onClick={() => fileInput.current?.click()} aria-describedby="image-status">Choose image</Button>
+              <p id="image-status" className="min-w-0 text-[13px] break-all text-muted" aria-live="polite">{savingImage ? 'Saving image…' : product.image?.name ?? 'No image selected · JPG or PNG'}</p>
+              {product.image && !savingImage && <button type="button" className="text-[13px] underline" onClick={() => { setImageError(''); onChange({ ...product, image: null }) }}>Remove image</button>}
             </div>
             {imageError && <p role="alert" className="text-xs text-red-800">{imageError} <button type="button" className="underline" onClick={() => setImageError('')}>Dismiss</button></p>}
           </div>
@@ -64,7 +81,15 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate }:
           <Field label="Must Mention (optional)" value={product.mustMention} onChange={update('mustMention')} />
           <Field label="Hashtags (optional)" value={product.hashtags} onChange={update('hashtags')} />
         </section>
-        <Actions divided><Button onClick={onBack}>← Back</Button><Button primary type="submit">Generate Brief →</Button></Actions>
+        <section className="grid gap-5 border-t border-line pt-7">
+          <SectionTitle>Reference Videos</SectionTitle>
+          {product.referenceUrls.map((value, index) => <Field key={index} id={'input-reference-' + index}
+            label={'Reference Video URL ' + (index + 1) + ' (optional)'} type="url" value={value}
+            error={submitted ? referenceError(value) : undefined}
+            onChange={url => onChange({ ...product, referenceUrls: product.referenceUrls.map((entry, position) => position === index ? url : entry) })} />)}
+          <div><Button small onClick={() => onChange({ ...product, referenceUrls: [...product.referenceUrls, ''] })}>Add Reference URL</Button></div>
+        </section>
+        <Actions divided><Button onClick={onBack}>← Back</Button><Button primary type="submit" disabled={savingImage}>Generate Brief →</Button></Actions>
       </form>
       <aside>
         <Panel className="grid gap-5 p-[23px]">
@@ -74,11 +99,23 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate }:
           <hr className="border-line" />
           <p className="text-sm font-semibold">Your draft will include</p>
           <ul className="text-sm leading-[21px] text-muted">
-            <li>3 hook options</li><li>Individual talking points</li><li>Manually seeded reference examples</li><li>Your brand requirements</li>
+            <li>3 hook options</li><li>Individual talking points</li><li>Reference videos or mock shooting suggestions</li><li>Your brand requirements</li>
           </ul>
           <p className="text-xs leading-[18px] text-muted">AI creates a starting point. Review all wording and product claims before using the brief.</p>
         </Panel>
       </aside>
     </div>
+    <dialog ref={clarification} aria-labelledby="clarification-title" aria-describedby="clarification-copy"
+      className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-sm border border-control bg-white p-6 text-ink backdrop:bg-black/35">
+      <h2 id="clarification-title" className="text-xl font-semibold">Add more product details?</h2>
+      <p id="clarification-copy" className="mt-3 text-sm text-muted">A little more detail about what it is, who it’s for, or how it’s used can help shape the brief.</p>
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <Button autoFocus onClick={() => {
+          clarification.current?.close()
+          document.getElementById('product-description')?.focus()
+        }}>Add Details</Button>
+        <Button primary onClick={() => { clarification.current?.close(); onGenerate() }}>Generate Anyway</Button>
+      </div>
+    </dialog>
   </Page>
 }

@@ -19,11 +19,151 @@
 }
 
 @page {
-  margin: 14mm;
+  size: A4 portrait;
+  margin: 12mm 13mm;
 }
 
 @media print {
-  body { print-color-adjust: exact; }
-  h2, h3, dt { break-after: avoid; }
-  li { break-inside: avoid; }
+  .brief-print {
+    display: block;
+    margin: 0;
+    padding: 0;
+    color: #222;
+    print-color-adjust: exact;
+  }
+
+  .brief-print :is(p, li, dt, dd, a) {
+    font-size: 10pt;
+    line-height: 1.35;
+    orphans: 2;
+    widows: 2;
+  }
+
+  .brief-print :is(h2, h3, dt) { break-after: avoid; }
+
+  .brief-print h2 {
+    font-size: 13pt;
+    line-height: 1.2;
+  }
+
+  .brief-print-header {
+    margin-bottom: 10pt;
+    padding-bottom: 6pt;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .brief-print-product {
+    display: block;
+    padding: 0;
+  }
+
+  .brief-print-product::after {
+    display: block;
+    clear: both;
+    content: "";
+  }
+
+  .brief-print-image.has-image {
+    float: left;
+    display: grid;
+    width: 32mm;
+    height: auto;
+    max-height: 32mm;
+    margin: 0 12pt 4pt 0;
+    background: none;
+  }
+
+  .brief-print-image img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 32mm;
+    max-height: 32mm;
+    object-fit: contain;
+  }
+
+  .brief-print-product-copy { display: block; }
+  .brief-print-product-copy h2 { margin-bottom: 5pt; font-size: 17pt; }
+  .brief-print-product-copy p + p { margin-top: 4pt; }
+
+  .brief-print-copy {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15pt;
+    margin-top: 9pt;
+    padding: 8pt 0 0;
+  }
+
+  .brief-print-list {
+    display: block;
+  }
+
+  .brief-print-list > p { margin: 3pt 0 5pt; }
+  .brief-print-list ol { display: block; }
+  .brief-print-list li {
+    display: block;
+    position: relative;
+    padding-left: 16pt;
+    margin-bottom: 4pt;
+  }
+
+  .brief-print-list li > span {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: 9pt;
+  }
+
+  .brief-print :is(.brief-print-references, .brief-print-brand) {
+    display: block;
+    margin-top: 9pt;
+    padding: 8pt 0 0;
+    border-top: 1px solid var(--color-line);
+  }
+
+  .brief-print-references > p { margin: 4pt 0 6pt; }
+
+  .brief-print-reference-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6pt 12pt;
+  }
+
+  .brief-print-reference {
+    display: block;
+    padding: 5pt 7pt;
+    break-inside: avoid;
+  }
+
+  .brief-print-reference > div:last-child { display: block; }
+  .brief-print-reference h3 { margin-bottom: 2pt; }
+  .brief-print-reference a { color: #333; overflow-wrap: anywhere; }
+
+  .brief-print-brand dl {
+    display: block;
+    margin-top: 5pt;
+  }
+
+  .brief-print-brand dl > div {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .brief-print-brand dl > div + div { margin-top: 5pt; }
+}
+
+@media print {
+  .brief-print .reference-link-card { padding: 0; }
+
+  .brief-print .reference-link-card > a {
+    gap: 6pt;
+    padding: 4pt 7pt;
+    text-decoration: none;
+  }
+
+  .brief-print .reference-platform-logo {
+    width: 24pt;
+    height: 24pt;
+  }
 }
