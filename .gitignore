@@ -1,0 +1,25 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.pnpm-store/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.npmrc
+.netrc
+credentials.json
+secrets.json
+
+# Generated output
+coverage/
+.vite/
+*.tsbuildinfo

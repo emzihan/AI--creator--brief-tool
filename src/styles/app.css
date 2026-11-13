@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", Arial, sans-serif;
+  --color-ink: #222;
+  --color-muted: #686868;
+  --color-line: #dedede;
+  --color-control: #bebebe;
+  --color-surface: #fafafa;
+  --color-subtle: #f2f2f2;
+  --color-action: #333;
+}
+
+@layer base {
+  body { @apply bg-white font-sans text-ink; }
+  button, input, textarea { font: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid #333; outline-offset: 3px; }
+}
+
+@page {
+  margin: 14mm;
+}
+
+@media print {
+  body { print-color-adjust: exact; }
+  h2, h3, dt { break-after: avoid; }
+  li { break-inside: avoid; }
+}

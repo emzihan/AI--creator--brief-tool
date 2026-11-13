@@ -1,0 +1,26 @@
+import { Button, Heading, Page, Panel } from '../../components/ui'
+import type { ItemGroup } from './model'
+
+export function ItemComparison({ group, index, current, suggestion, onKeep, onUse }: {
+  group: ItemGroup; index: number; current: string; suggestion: string; onKeep: () => void; onUse: () => void
+}) {
+  const label = (group === 'hooks' ? 'Hook option ' : 'Talking point ') + (index + 1)
+  return <Page className="max-w-[500px] py-16">
+    <Heading compact eyebrow="Content Editor" title={group === 'hooks' ? 'Compare Hook Suggestions' : 'Compare Talking Point Suggestions'}>
+      Compare {label} and choose which version to keep.
+    </Heading>
+    <div className="mt-6 grid gap-5">
+      <Panel className="grid gap-3 border-control bg-white p-[15px]">
+        <h2 className="text-sm font-semibold text-black">Current Version</h2>
+        <p className="text-sm whitespace-pre-wrap wrap-anywhere">{current}</p>
+        <div><Button small onClick={onKeep}>Keep Current</Button></div>
+      </Panel>
+      <Panel className="grid gap-3 border-control bg-white p-[15px]">
+        <h2 className="text-sm font-semibold text-black">New Suggestion</h2>
+        <p className="text-sm whitespace-pre-wrap wrap-anywhere">{suggestion}</p>
+        <div><Button primary small onClick={onUse}>Use New</Button></div>
+      </Panel>
+    </div>
+    <p className="mt-5 border-t border-line pt-5 text-sm leading-[21px] text-muted">Keep Current closes this comparison without changes. Use New replaces only {label} and returns to the editor.</p>
+  </Page>
+}
