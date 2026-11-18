@@ -3,37 +3,64 @@ import { initialBrief, type BriefScreen, type CurrentBrief } from './model'
 const storageKey = 'creator-brief.current'
 const imageStore = 'images'
 
-export function readCurrentBrief(): { brief: CurrentBrief; screen: BriefScreen } {
+type RestoreResult = { brief: CurrentBrief; screen: BriefScreen; blocked: boolean }
+type RecordValue = Record<string, unknown>
+const record = (value: unknown): value is RecordValue => typeof value === 'object' && value !== null && !Array.isArray(value)
+const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
+function items(value: unknown, fields: string[]) {
+  if (!Array.isArray(value)) return false
+  const ids = new Set<string>()
+  return value.every(item => {
+    if (!record(item) || typeof item.id !== 'string' || !item.id || ids.has(item.id)
+      || !fields.every(field => typeof item[field] === 'string')) return false
+    ids.add(item.id)
+    return true
+  })
+}
+
+export function readCurrentBrief(): RestoreResult {
+  const fallback = { brief: initialBrief, screen: 'landing' as const, blocked: false }
   try {
     const raw = localStorage.getItem(storageKey)
-    if (raw) {
-      const saved = JSON.parse(raw)
-      const product = saved.brief?.product
-      const draft = saved.brief?.draft
-      if ((saved.brief?.version === 1 || saved.brief?.version === 2) && typeof product?.name === 'string'
-        && typeof product.description === 'string' && Array.isArray(product.referenceUrls)
-        && (draft === null || (Array.isArray(draft?.hooks) && Array.isArray(draft?.talkingPoints) && Array.isArray(draft?.suggestions)))) {
-        if (saved.brief.version === 1) {
-          if (draft) {
-            draft.talkingPoints = draft.talkingPoints.map((item: { id: string; text: string }, index: number) => ({
-              id: item.id,
-              sellingPoint: 'Selling Point ' + String(index + 1).padStart(2, '0'),
-              talkingPoint: item.text,
-            }))
-          }
-          saved.brief.version = 2
-        }
-        const screen = saved.screen
-        return {
-          brief: saved.brief,
-          screen: screen === 'landing' || screen === 'input' || (draft && (screen === 'editor' || screen === 'preview')) ? screen : 'input',
-        }
-      }
+    if (raw === null) return fallback
+    const saved: unknown = JSON.parse(raw)
+    if (!record(saved) || !record(saved.brief)) return { ...fallback, blocked: true }
+    const brief = saved.brief
+    const product = brief.product
+    const draft = brief.draft
+    const image = record(product) ? product.image : undefined
+    const version = brief.version
+    const validProduct = record(product)
+      && ['name', 'description', 'variants', 'keywords', 'mustMention', 'hashtags'].every(key => typeof product[key] === 'string')
+      && strings(product.referenceUrls)
+      && (image === null || (record(image) && ['id', 'name', 'type'].every(key => typeof image[key] === 'string')))
+    const validDraft = draft === null || (record(draft) && typeof draft.source === 'string'
+      && items(draft.hooks, ['text'])
+      && items(draft.talkingPoints, version === 1 ? ['text'] : ['sellingPoint', 'talkingPoint'])
+      && items(draft.suggestions, ['title', 'description'])
+      && (draft.suggestions as RecordValue[]).every(item => item.url === undefined || typeof item.url === 'string'))
+    if ((version !== 1 && version !== 2) || !validProduct || !validDraft) return { ...fallback, blocked: true }
+    if (version === 1) {
+      if (record(draft)) draft.talkingPoints = (draft.talkingPoints as { id: string; text: string }[]).map((item, index) => ({
+        id: item.id, sellingPoint: 'Selling Point ' + String(index + 1).padStart(2, '0'), talkingPoint: item.text,
+      }))
+      brief.version = 2
+    }
+    const screen = saved.screen
+    return {
+      brief: brief as unknown as CurrentBrief,
+      screen: screen === 'landing' || screen === 'input' || (draft && (screen === 'editor' || screen === 'preview')) ? screen : 'input',
+      blocked: false,
     }
   } catch {
-    // A missing, corrupt, or inaccessible snapshot can be replaced by a new draft.
+    return { ...fallback, blocked: true }
   }
-  return { brief: initialBrief, screen: 'landing' }
+}
+
+export function startNewBriefSafely() {
+  const raw = localStorage.getItem(storageKey)
+  if (raw !== null) localStorage.setItem(storageKey + '.recovery.' + crypto.randomUUID(), raw)
+  saveCurrentBrief(initialBrief, 'landing')
 }
 
 export function saveCurrentBrief(brief: CurrentBrief, screen: BriefScreen) {

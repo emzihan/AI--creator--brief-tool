@@ -1,21 +1,12 @@
+import { EditableUnit } from '../features/brief/EditableUnit'
 import { useState } from 'react'
 import { ReferenceCard } from '../components/ReferenceCard'
 import { Actions, Button, Field, Heading, Page, Panel, SectionTitle } from '../components/ui'
 import { referenceError } from '../features/brief/validation'
-import { briefFormat, creativeReferences, type BriefDraft, type DraftItem, type ItemGroup, type ProductInput, type SellingPointPair } from '../features/brief/model'
+import { briefFormat, creativeReferences, type BriefDraft, type ItemGroup, type ProductInput, type SellingPointPair } from '../features/brief/model'
 
-function EditableItem({ item, label, onChange, onRegenerate }: { item: DraftItem; label: string; onChange: (text: string) => void; onRegenerate: () => void }) {
-  return <div className="grid gap-2.5 border border-line p-[15px]">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <label htmlFor={item.id} className="text-[13px] font-semibold text-black">{label}</label>
-      <Button small onClick={onRegenerate} aria-label={'Regenerate ' + label}>↻ Regenerate</Button>
-    </div>
-    <textarea id={item.id} value={item.text} onChange={event => onChange(event.target.value)} className="min-h-16 w-full resize-y border border-control p-3 text-sm leading-5" />
-  </div>
-}
-
-export function ContentEditor({ product, draft, onProductChange, onHookChange, onPairChange, onRegenerate, onReferenceChange, onBack, onPreview }: {
-  product: ProductInput; draft: BriefDraft; onProductChange: (product: ProductInput) => void
+export function ContentEditor({ product, draft, onProductChange, onHookChange, onPairChange, onRegenerate, onReferenceChange, onBack, onPreview, regenerating }: {
+  regenerating: string | null; product: ProductInput; draft: BriefDraft; onProductChange: (product: ProductInput) => void
   onHookChange: (id: string, text: string) => void
   onPairChange: (id: string, changes: Partial<Pick<SellingPointPair, 'sellingPoint' | 'talkingPoint'>>) => void; onRegenerate: (group: ItemGroup, id: string) => void
   onReferenceChange: (index: number, url: string) => void; onBack: () => void; onPreview: () => void
@@ -38,20 +29,16 @@ export function ContentEditor({ product, draft, onProductChange, onHookChange, o
         <section className="grid gap-3">
           <SectionTitle>Hooks</SectionTitle>
           <p className="text-sm text-muted">Edit any opening option or regenerate it individually.</p>
-          {draft.hooks.map((item, index) => <EditableItem key={item.id} item={item} label={'Hook option ' + (index + 1)}
-            onChange={text => onHookChange(item.id, text)} onRegenerate={() => onRegenerate('hooks', item.id)} />)}
+          {draft.hooks.map((item, index) => <EditableUnit key={item.id + item.text} savedText={item.text} label={'Hook option ' + (index + 1)} busy={regenerating === item.id}
+            onSave={text => onHookChange(item.id, text)} onRegenerate={() => onRegenerate('hooks', item.id)} />)}
         </section>
         <section className="grid gap-3">
           <SectionTitle>Selling Points &amp; Talking Points</SectionTitle>
           <p className="text-sm text-muted">Give each feature a short title and explain what the creator should say or show.</p>
-          {draft.talkingPoints.map((item, index) => <div key={item.id} className="grid gap-3 border border-line p-[15px]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">{item.sellingPoint || 'Selling Point ' + (index + 1)}</h3>
-              <Button small aria-label={'Regenerate pair ' + (index + 1)} onClick={() => onRegenerate('talkingPoints', item.id)}>↻ Regenerate</Button>
-            </div>
-            <Field label={'Selling Point ' + (index + 1)} value={item.sellingPoint} onChange={sellingPoint => onPairChange(item.id, { sellingPoint })} />
-            <Field label={'Talking Point ' + (index + 1)} multiline value={item.talkingPoint} onChange={talkingPoint => onPairChange(item.id, { talkingPoint })} />
-          </div>)}
+          {draft.talkingPoints.map((item, index) => <EditableUnit key={item.id + item.sellingPoint + item.talkingPoint}
+            label={'Pair ' + (index + 1)} savedTitle={item.sellingPoint} savedText={item.talkingPoint} busy={regenerating === item.id}
+            onSave={(talkingPoint, sellingPoint) => onPairChange(item.id, { talkingPoint, sellingPoint })}
+            onRegenerate={() => onRegenerate('talkingPoints', item.id)} />)}
         </section>
         <section className="grid gap-4 border-t border-line pt-7">
           <SectionTitle>{hasLinks ? 'Reference Videos' : 'Mock Shooting Suggestions'}</SectionTitle>

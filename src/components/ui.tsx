@@ -36,14 +36,14 @@ export function Actions({ children, divided = false }: { children: ReactNode; di
   return <div className={'flex flex-wrap items-center justify-between gap-3 ' + (divided ? 'border-t border-line pt-7' : '')}>{children}</div>
 }
 
-export function Field({ id, label, value, onChange, multiline, helper, required, error, type = 'text' }: {
+export function Field({ id, label, value, onChange, multiline, helper, required, error, disabled, type = 'text' }: {
   id?: string; label: string; value: string; onChange: (value: string) => void
-  multiline?: boolean; helper?: string; required?: boolean; error?: string; type?: 'text' | 'url'
+  multiline?: boolean; helper?: string; required?: boolean; error?: string; disabled?: boolean; type?: 'text' | 'url'
 }) {
   const generatedId = useId()
   const fieldId = id ?? generatedId
   const props = {
-    id: fieldId, value, required,
+    id: fieldId, value, required, disabled,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': helper || error ? fieldId + '-hint' : undefined,
   }
