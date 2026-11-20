@@ -10,6 +10,10 @@ export interface ProductInput {
   name: string
   description: string
   image: ImageReference | null
+  price: string
+  color: string
+  size: string
+  // Retained verbatim for drafts created with the combined field.
   variants: string
   keywords: string
   mustMention: string
@@ -47,16 +51,16 @@ export type ItemGroup = 'hooks' | 'talkingPoints'
 export type BriefScreen = 'landing' | 'input' | 'editor' | 'preview'
 
 export interface CurrentBrief {
-  version: 2
+  version: 3
   product: ProductInput
   draft: BriefDraft | null
 }
 
 export const initialBrief: CurrentBrief = {
-  version: 2,
+  version: 3,
   draft: null,
   product: {
-    name: '', description: '', image: null, variants: '',
+    name: '', description: '', image: null, price: '', color: '', size: '', variants: '',
     keywords: '', mustMention: '', hashtags: '', referenceUrls: ['', ''],
   },
 }
@@ -67,4 +71,13 @@ export function creativeReferences(product: ProductInput, draft: BriefDraft) {
     return url ? [{ id: 'video-' + index, title: 'Reference Video ' + String(index + 1).padStart(2, '0'), description: '', url, inputIndex: index }] : []
   })
   return supplied.length ? supplied : draft.suggestions
+}
+
+export function productDetails(product: ProductInput) {
+  return [
+    product.price.trim() && 'Price: ' + product.price,
+    product.color.trim() && 'Color: ' + product.color,
+    product.size.trim() && 'Size: ' + product.size,
+    product.variants.trim() && 'Colors/Sizes (legacy): ' + product.variants,
+  ].filter(Boolean).join(' · ')
 }

@@ -1,9 +1,9 @@
-import { initialBrief, type BriefScreen, type CurrentBrief } from './model'
+import { initialBrief, type BriefScreen, type CurrentBrief } from './model.ts'
 
 const storageKey = 'creator-brief.current'
 const imageStore = 'images'
 
-type RestoreResult = { brief: CurrentBrief; screen: BriefScreen; blocked: boolean }
+type RestoreResult = { brief: CurrentBrief; screen: BriefScreen; blocked: boolean; resetPending?: boolean }
 type RecordValue = Record<string, unknown>
 const record = (value: unknown): value is RecordValue => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
@@ -31,26 +31,35 @@ export function readCurrentBrief(): RestoreResult {
     const image = record(product) ? product.image : undefined
     const version = brief.version
     const validProduct = record(product)
-      && ['name', 'description', 'variants', 'keywords', 'mustMention', 'hashtags'].every(key => typeof product[key] === 'string')
+      && ['name', 'description', 'variants', 'mustMention', 'hashtags'].every(key => typeof product[key] === 'string')
+      && (typeof product.keywords === 'string' || product.keywords === undefined)
+      && ['price', 'color', 'size'].every(key => typeof product[key] === 'string' || (version !== 3 && product[key] === undefined))
       && strings(product.referenceUrls)
-      && (image === null || (record(image) && ['id', 'name', 'type'].every(key => typeof image[key] === 'string')))
+      && (image === null || (record(image) && typeof image.id === 'string' && image.id.trim().length > 0
+        && ['name', 'type'].every(key => typeof image[key] === 'string')))
     const validDraft = draft === null || (record(draft) && typeof draft.source === 'string'
       && items(draft.hooks, ['text'])
       && items(draft.talkingPoints, version === 1 ? ['text'] : ['sellingPoint', 'talkingPoint'])
       && items(draft.suggestions, ['title', 'description'])
       && (draft.suggestions as RecordValue[]).every(item => item.url === undefined || typeof item.url === 'string'))
-    if ((version !== 1 && version !== 2) || !validProduct || !validDraft) return { ...fallback, blocked: true }
+    if ((version !== 1 && version !== 2 && version !== 3) || !validProduct || !validDraft) return { ...fallback, blocked: true }
     if (version === 1) {
       if (record(draft)) draft.talkingPoints = (draft.talkingPoints as { id: string; text: string }[]).map((item, index) => ({
         id: item.id, sellingPoint: 'Selling Point ' + String(index + 1).padStart(2, '0'), talkingPoint: item.text,
       }))
-      brief.version = 2
     }
+    if (record(product) && version !== 3) {
+      for (const key of ['price', 'color', 'size']) if (product[key] === undefined) product[key] = ''
+      brief.version = 3
+    }
+    // Missing legacy input remains empty; generated titles are never promoted to user requirements.
+    if (record(product) && product.keywords === undefined) product.keywords = ''
     const screen = saved.screen
     return {
       brief: brief as unknown as CurrentBrief,
       screen: screen === 'landing' || screen === 'input' || (draft && (screen === 'editor' || screen === 'preview')) ? screen : 'input',
       blocked: false,
+      resetPending: saved.resetPending === true,
     }
   } catch {
     return { ...fallback, blocked: true }
@@ -91,3 +100,14 @@ function imageOperation<T>(mode: IDBTransactionMode, operation: (store: IDBObjec
 export const readImage = (id: string) => imageOperation<Blob | undefined>('readonly', store => store.get(id))
 export const saveImage = (id: string, blob: Blob) => imageOperation('readwrite', store => store.put(blob, id))
 export const removeImage = (id: string) => imageOperation('readwrite', store => store.delete(id))
+
+// A durable reset marker prevents a refresh from restoring old data between the two storage operations.
+export function beginBriefReset() {
+  const fresh: CurrentBrief = structuredClone(initialBrief)
+  localStorage.setItem(storageKey, JSON.stringify({ brief: fresh, screen: 'input', resetPending: true }))
+  return fresh
+}
+export async function finishBriefReset(brief: CurrentBrief) {
+  await imageOperation('readwrite', store => store.clear())
+  saveCurrentBrief(brief, 'input')
+}

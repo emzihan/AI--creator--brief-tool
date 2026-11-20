@@ -126,9 +126,15 @@ function layout(ctx: CanvasRenderingContext2D, product: ProductInput, draft: Bri
   const imageWidth = 173 + density * 26
   const copyWidth = WIDTH - 2 * pad - (image ? imageWidth + gap : 0)
   const title = measure(ctx, product.name, copyWidth, 21 + density * 8, 700)
-  const description = measure(ctx, product.description, copyWidth, bodySize)
-  const variants = product.variants.trim() ? measure(ctx, 'Colors / sizes  ' + product.variants, copyWidth, bodySize, 600) : undefined
-  const heroCopyHeight = title.height + cardGap + description.height + (variants ? cardGap + variants.height : 0)
+  const description = measure(ctx, 'Product Description: ' + product.description, copyWidth, bodySize)
+  const informationRows = [
+    product.color.trim() && 'Color: ' + product.color,
+    product.size.trim() && 'Size: ' + product.size,
+    product.price.trim() && 'Price: ' + product.price,
+    product.variants.trim() && 'Colors/Sizes (legacy): ' + product.variants,
+  ].filter((value): value is string => Boolean(value)).map(value => measure(ctx, value, copyWidth, bodySize, 600))
+  const heroCopyHeight = title.height + cardGap + description.height
+    + informationRows.reduce((height, row) => height + cardGap + row.height, 0)
   const heroHeight = 2 * pad + Math.max(heroCopyHeight, image ? heroImageHeight : 37 + density * 42)
 
   const hooksWidth = Math.round((WIDTH - gap) * .39)
@@ -170,7 +176,7 @@ function layout(ctx: CanvasRenderingContext2D, product: ProductInput, draft: Bri
   const total = headerHeight + heroHeight + gap + scriptHeight
     + (referencesHeight ? gap + referencesHeight : 0) + (brandHeight ? gap + brandHeight : 0)
 
-  return { total, headerHeight, pad, gap, cardGap, headingHeight, imageWidth, title, description, variants, heroCopyHeight, heroHeight,
+  return { total, headerHeight, pad, gap, cardGap, headingHeight, imageWidth, title, description, informationRows, heroCopyHeight, heroHeight,
     hooksWidth, pointsWidth, hooks, pairs, hookHeights, pairHeights, scriptHeight, refWidth, referenceCards, referenceRows, referencesHeight, brandRuns, brandHeight, referenceColumns }
 }
 
@@ -251,7 +257,12 @@ export async function exportBrief(product: ProductInput, draft: BriefDraft, imag
   text(ctx, design.title, copyX, copyY, palette.ink)
   copyY += design.title.height + cardGap
   text(ctx, design.description, copyX, copyY)
-  if (design.variants) text(ctx, design.variants, copyX, copyY + design.description.height + cardGap, palette.ink)
+  copyY += design.description.height
+  design.informationRows.forEach(row => {
+    copyY += cardGap
+    text(ctx, row, copyX, copyY, palette.ink)
+    copyY += row.height
+  })
   y += heroHeight + sectionGap
 
   function heading(label: string, x: number, top: number, width: number, icon: 'quote' | 'list' | 'play' | 'check') {

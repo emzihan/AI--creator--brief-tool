@@ -1,10 +1,11 @@
+import { sellingPoints } from '../../shared/aiContracts.ts'
 import { useRef, useState, type FormEvent } from 'react'
 import { Actions, Button, Field, Heading, Page, Panel, SectionTitle } from '../components/ui'
 import { isShortDescription, referenceError } from '../features/brief/validation'
 import { briefFormat, type ProductInput as Product } from '../features/brief/model'
 
-export function ProductInput({ product, onChange, onImage, onBack, onGenerate }: {
-  product: Product; onChange: (product: Product) => void; onImage: (file: File) => Promise<void>; onBack: () => void; onGenerate: () => void
+export function ProductInput({ product, onChange, onImage, onBack, onGenerate, onReturnToEditor }: {
+  product: Product; onChange: (product: Product) => void; onImage: (file: File) => Promise<void>; onBack: () => void; onGenerate: () => void; onReturnToEditor?: () => void
 }) {
   const [submitted, setSubmitted] = useState(false)
   const [imageError, setImageError] = useState('')
@@ -21,9 +22,18 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate }:
       document.getElementById(missing)?.focus()
       return
     }
+    if (!sellingPoints(product.keywords).length) {
+      document.getElementById('product-selling-points')?.focus()
+      return
+    }
     const invalidUrl = product.referenceUrls.findIndex(value => referenceError(value))
     if (invalidUrl !== -1) {
       document.getElementById('input-reference-' + invalidUrl)?.focus()
+      return
+    }
+    const invalidDetail = (['price', 'color', 'size'] as const).find(key => product[key].length > 300)
+    if (invalidDetail) {
+      document.getElementById('product-' + invalidDetail)?.focus()
       return
     }
     if (savingImage) return
@@ -36,7 +46,7 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate }:
   }
 
   return <Page className="max-w-[1200px] py-10">
-    <Heading eyebrow="Product Input" title="Tell us about your product">Required fields are marked *. Everything stays on this page.</Heading>
+    <Heading eyebrow="Product Input" title="Tell us about your product" action={onReturnToEditor && <Button onClick={onReturnToEditor}>Return to Editor →</Button>}>Required fields are marked *. Everything stays on this page.</Heading>
     <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,352px)] xl:gap-12">
       <form noValidate onSubmit={submit} className="grid gap-7">
         <section className="grid gap-5">
@@ -70,11 +80,16 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate }:
             </div>
             {imageError && <p role="alert" className="text-xs text-red-800">{imageError} <button type="button" className="underline" onClick={() => setImageError('')}>Dismiss</button></p>}
           </div>
-          <Field label="Colors/Sizes (optional)" value={product.variants} onChange={update('variants')} />
+          {(['price', 'color', 'size'] as const).map(key => <Field key={key} id={'product-' + key}
+            label={key[0].toUpperCase() + key.slice(1) + ' (optional)'} value={product[key]} onChange={update(key)}
+            error={submitted && product[key].length > 300 ? 'Use 300 characters or fewer.' : undefined} />)}
+          {product.variants && <Field label="Colors/Sizes (legacy)" value={product.variants} onChange={update('variants')}
+            helper="Your previous combined value is preserved here. You can move it into Color and Size if you wish." />}
         </section>
         <section className="grid gap-5 border-t border-line pt-7">
           <SectionTitle>Selling Points</SectionTitle>
-          <Field label="Selling Point Keywords (optional)" value={product.keywords} onChange={update('keywords')} helper="Separate keywords with commas. The AI will use these as direction." />
+          <Field id="product-selling-points" label="Selling Points" required value={product.keywords} onChange={update('keywords')} helper="Enter at least one selling point. Separate points with commas or semicolons."
+            error={submitted && !sellingPoints(product.keywords).length ? 'Add at least one Selling Point.' : undefined} />
         </section>
         <section className="grid gap-5 border-t border-line pt-7">
           <SectionTitle>Brand Requirements</SectionTitle>

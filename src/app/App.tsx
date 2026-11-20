@@ -1,16 +1,20 @@
 import { Button, Page } from '../components/ui'
-import { regenerateItem, type ItemVersion } from '../features/brief/regenerate'
-import { useEffect, useRef, useState } from 'react'
+import { generateBrief, regenerateContent } from '../features/brief/generationClient'
+import { createRequestCoordinator } from '../features/brief/requestCoordinator'
+import { productContext, sellingPoints } from '../../shared/aiContracts.ts'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { AppShell, type Step } from '../components/AppShell'
 import { ItemComparison } from '../features/brief/ItemComparison'
 import { type BriefScreen, type CurrentBrief, type SellingPointPair, type ItemGroup, type ProductInput as Product } from '../features/brief/model'
-import { generationSource, makeMockDraft } from '../features/brief/mock'
-import { startNewBriefSafely, readCurrentBrief, readImage, removeImage, saveCurrentBrief, saveImage } from '../features/brief/storage'
+import { generationSource, assembleBrief } from '../features/brief/generation'
+import { beginBriefReset, finishBriefReset, startNewBriefSafely, readCurrentBrief, readImage, removeImage, saveCurrentBrief, saveImage } from '../features/brief/storage'
 import { GenerationFailure, GenerationLoading } from '../features/generation/GenerationState'
 import { ContentEditor } from '../screens/ContentEditor'
 import { Landing } from '../screens/Landing'
 import { ProductInput } from '../screens/ProductInput'
 import { VisualPreview } from '../screens/VisualPreview'
+
+type ItemVersion = { title?: string; text: string }
 
 type View =
   | { name: 'landing' | 'input' | 'loading' | 'failure' | 'editor' | 'preview' }
@@ -41,18 +45,28 @@ export default function App() {
   const [saved] = useState(readCurrentBrief)
   const [brief, setBrief] = useState<CurrentBrief>(saved.brief)
   const [view, setView] = useState<View>({ name: saved.screen })
+  const [resetPending, setResetPending] = useState(saved.resetPending ?? false)
+  const resetLock = useRef(saved.resetPending ?? false)
+  const resetBusy = useRef(false)
+  const [resetting, setResetting] = useState(false)
+  const [resetError, setResetError] = useState('')
+  const resetDialog = useRef<HTMLDialogElement>(null)
+  const imageWrites = useRef(new Set<Promise<void>>())
+  const imageRevision = useRef(0)
+  const [session, setSession] = useState(0)
   const [restoreBlocked, setRestoreBlocked] = useState(saved.blocked)
   const [retrySave, setRetrySave] = useState(0)
   const [regenerating, setRegenerating] = useState<string | null>(null)
   const [regenerationError, setRegenerationError] = useState('')
-  const requestId = useRef(0)
+  const requests = useRef(createRequestCoordinator())
+  const [generationError, setGenerationError] = useState('')
   const [storageError, setStorageError] = useState(false)
   const persistedImageId = useRef(saved.brief.product.image?.id)
   const { product, draft } = brief
   const image = useImageUrl(product.image?.id)
 
   useEffect(() => {
-    if (restoreBlocked) return
+    if (restoreBlocked || resetLock.current) return
     const screen: BriefScreen = view.name === 'comparison' ? 'editor'
       : view.name === 'loading' || view.name === 'failure' ? 'input' : view.name
     try {
@@ -64,7 +78,7 @@ export default function App() {
     } catch {
       setStorageError(true)
     }
-  }, [brief, product.image?.id, view.name, restoreBlocked, retrySave])
+  }, [brief, product.image?.id, view.name, restoreBlocked, retrySave, resetPending])
 
   useEffect(() => {
     if (view.name === 'landing') return
@@ -72,26 +86,21 @@ export default function App() {
     document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
   }, [view.name])
 
-  useEffect(() => {
-    if (view.name !== 'loading') return
-    const timer = window.setTimeout(() => {
-      try {
-        const generated = draft?.source === generationSource(product) ? draft : makeMockDraft(product)
-        setBrief(current => ({ ...current, draft: generated }))
-        setView({ name: 'editor' })
-      } catch {
-        setView({ name: 'failure' })
-      }
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [view.name, product, draft])
+  useEffect(() => () => requests.current.cancel(), [])
+
+  function invalidateRequest() {
+    requests.current.cancel()
+    setRegenerating(null)
+  }
 
   function updateProduct(updated: Product) {
+    invalidateRequest()
     setBrief(current => ({ ...current, product: updated }))
   }
 
   function updateHook(id: string, text: string) {
     if (!text.trim()) return
+    invalidateRequest()
     setBrief(current => {
       if (!current.draft) return current
       const hooks = current.draft.hooks.map(item => item.id === id ? { ...item, text } : item)
@@ -101,6 +110,7 @@ export default function App() {
 
   function updatePair(id: string, changes: Partial<Pick<SellingPointPair, 'sellingPoint' | 'talkingPoint'>>) {
     if (Object.values(changes).some(value => !value?.trim())) return
+    invalidateRequest()
     setBrief(current => {
       if (!current.draft) return current
       const talkingPoints = current.draft.talkingPoints.map(item => item.id === id ? { ...item, ...changes } : item)
@@ -108,34 +118,120 @@ export default function App() {
     })
   }
 
-  function generate() {
+  async function uploadImage(file: File) {
+    if (resetLock.current) throw new Error('Reset in progress')
+    const revision = imageRevision.current
+    const id = crypto.randomUUID()
+    const write = (async () => {
+      await saveImage(id, file)
+      if (revision !== imageRevision.current) { await removeImage(id); return }
+      setBrief(current => ({ ...current, product: { ...current.product, image: { id, name: file.name, type: file.type } } }))
+    })()
+    imageWrites.current.add(write)
+    try { await write } finally { imageWrites.current.delete(write) }
+  }
+
+  async function resetDraft() {
+    if (resetBusy.current) return
+    resetBusy.current = true
+    setResetting(true)
+    setResetError('')
+    requests.current.cancel()
+    try {
+      const fresh = beginBriefReset()
+      resetLock.current = true
+      imageRevision.current++
+      setResetPending(true)
+      setBrief(fresh)
+      setView({ name: 'input' })
+      setSession(value => value + 1)
+      setRegenerating(null)
+      setRegenerationError('')
+      setGenerationError('')
+      setStorageError(false)
+      resetDialog.current?.close()
+      await Promise.allSettled([...imageWrites.current])
+      await finishBriefReset(fresh)
+      persistedImageId.current = undefined
+      resetLock.current = false
+      setResetPending(false)
+    } catch {
+      setRegenerating(null)
+      if (!resetLock.current && draft) setView({ name: 'editor' })
+      setResetError('The reset could not finish because local storage is unavailable. Retry to finish clearing this draft and its image.')
+    } finally {
+      resetBusy.current = false
+      setResetting(false)
+    }
+  }
+
+  async function generate() {
+    if (!sellingPoints(product.keywords).length) {
+      navigate('input')
+      return
+    }
+    const operation = requests.current.begin()
+    if (!operation) return
+    setGenerationError('')
+    const source = generationSource(product)
+    // Reuse an unchanged committed draft, including saved edits.
+    if (draft?.source === source) {
+      operation.finish()
+      setView({ name: 'editor' })
+      return
+    }
     setView({ name: 'loading' })
+    try {
+      const response = await generateBrief(product, { signal: operation.signal })
+      if (!operation.isCurrent()) return
+      const generated = assembleBrief(product, response, source)
+      setBrief(current => ({ ...current, draft: generated }))
+      setView({ name: 'editor' })
+    } catch (failure) {
+      if (operation.isCurrent()) {
+        setGenerationError(failure instanceof Error ? failure.message : 'Mock generation failed. Please retry.')
+        setView({ name: 'failure' })
+      }
+    } finally { operation.finish() }
   }
 
   function navigate(name: 'input' | 'editor' | 'preview') {
-    requestId.current++
+    requests.current.cancel()
     setRegenerating(null)
     setRegenerationError('')
     setView({ name })
   }
   async function regenerate(group: ItemGroup, itemId: string) {
-    if (!draft || regenerating) return
+    if (!draft) return
+    if (!sellingPoints(product.keywords).length) {
+      setRegenerationError('Add at least one Selling Point in Product Input before regenerating. Your saved content is still here.')
+      return
+    }
     const index = draft[group].findIndex(item => item.id === itemId)
     const item = draft[group][index]
     if (!item) return
+    const operation = requests.current.begin()
+    if (!operation) return
     const current = 'text' in item ? { text: item.text } : { title: item.sellingPoint, text: item.talkingPoint }
-    const request = ++requestId.current
     setRegenerating(itemId)
     setRegenerationError('')
     try {
-      const suggestion = await regenerateItem(product, item)
-      if (!suggestion.text.trim() || (group === 'talkingPoints' && !suggestion.title?.trim())
-        || JSON.stringify(current) === JSON.stringify(suggestion)) throw new Error('Invalid suggestion')
-      if (request === requestId.current) setView({ name: 'comparison', group, itemId, current, suggestion, index })
-    } catch {
-      if (request === requestId.current) setRegenerationError('This item couldn’t be regenerated. Your saved content is still here. Try Regenerate again.')
+      const common = { product: productContext(product), itemId, saved: { hooks: draft.hooks, talkingPoints: draft.talkingPoints } }
+      const response = await regenerateContent('text' in item
+        ? { ...common, type: 'hook', current: { text: item.text } }
+        : { ...common, type: 'pair', current: { sellingPoint: item.sellingPoint, talkingPoint: item.talkingPoint } },
+        { signal: operation.signal })
+      const suggestion = response.type === 'hook'
+        ? { text: response.replacement.text }
+        : { title: response.replacement.sellingPoint, text: response.replacement.talkingPoint }
+      if (operation.isCurrent()) setView({ name: 'comparison', group, itemId, current, suggestion, index })
+    } catch (failure) {
+      if (operation.isCurrent()) setRegenerationError(
+        (failure instanceof Error ? failure.message : 'This item couldn’t be regenerated.') + ' Your saved content is still here. Try Regenerate again.',
+      )
     } finally {
-      if (request === requestId.current) setRegenerating(null)
+      if (operation.isCurrent()) setRegenerating(null)
+      operation.finish()
     }
   }
   const goToInput = () => navigate('input')
@@ -146,18 +242,15 @@ export default function App() {
       screen = <Landing onStart={goToInput} />
       break
     case 'input':
-      screen = <ProductInput product={product} onChange={updateProduct} onBack={() => setView({ name: 'landing' })} onGenerate={generate}
-        onImage={async file => {
-          const id = crypto.randomUUID()
-          await saveImage(id, file)
-          setBrief(current => ({ ...current, product: { ...current.product, image: { id, name: file.name, type: file.type } } }))
-        }} />
+      screen = <ProductInput product={product} onChange={updateProduct}
+        onBack={draft ? goToEditor : () => setView({ name: 'landing' })}
+        onReturnToEditor={draft ? goToEditor : undefined} onGenerate={generate} onImage={uploadImage} />
       break
     case 'loading':
       screen = <GenerationLoading product={product} onBack={goToInput} />
       break
     case 'failure':
-      screen = <GenerationFailure product={product} onRetry={generate} onBack={goToInput} />
+      screen = <GenerationFailure message={generationError} product={product} onRetry={generate} onBack={goToInput} />
       break
     case 'editor':
       screen = draft && <ContentEditor product={product} draft={draft} onProductChange={updateProduct} onHookChange={updateHook} onPairChange={updatePair}
@@ -199,10 +292,30 @@ export default function App() {
     {storageError && <p role="alert" className="mt-4 text-sm">Storage is unavailable. The original snapshot is preserved. Try again when storage is available.</p>}
   </Page></AppShell>
 
+  if (resetPending) return <AppShell step={1}><Page className="max-w-[700px] py-12">
+    <h1 className="text-2xl font-semibold">{resetting ? 'Starting a new brief…' : 'Finish starting your new brief'}</h1>
+    <p className="my-5">The previous draft has been replaced. Its image cleanup must finish before continuing.</p>
+    {resetError && <p role="alert" className="mb-4 text-sm">{resetError}</p>}
+    <Button disabled={resetting} onClick={resetDraft}>{resetting ? 'Clearing local image…' : 'Retry Reset'}</Button>
+  </Page></AppShell>
+
   return <AppShell step={steps[view.name]}>
     {regenerationError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm">{regenerationError}</p>}
     {storageError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">This brief couldn’t be saved on this device. Your changes may be lost on refresh. <button className="underline" onClick={() => setRetrySave(value => value + 1)}>Retry Save</button></p>}
     {image?.error && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">The saved product image couldn’t be opened. You can choose it again in Product Input.</p>}
-    {screen}
+    {draft && <div className="mx-auto flex max-w-[1248px] justify-end px-5 pt-5 print:hidden">
+      <Button onClick={() => { setResetError(''); resetDialog.current?.showModal() }}>Create New Brief</Button>
+    </div>}
+    <Fragment key={session}>{screen}</Fragment>
+    <dialog ref={resetDialog} aria-labelledby="new-brief-title" aria-describedby="new-brief-copy"
+      className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-sm border border-control bg-white p-6 text-ink backdrop:bg-black/35">
+      <h2 id="new-brief-title" className="text-xl font-semibold">Create a new brief?</h2>
+      <p id="new-brief-copy" className="mt-3 text-sm text-muted">Your current locally saved draft, product inputs, edits, and uploaded image will be replaced. This cannot be undone.</p>
+      {resetError && <p role="alert" className="mt-3 text-sm">{resetError}</p>}
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <Button autoFocus disabled={resetting} onClick={() => resetDialog.current?.close()}>Cancel</Button>
+        <Button primary disabled={resetting} onClick={resetDraft}>Replace Current Brief</Button>
+      </div>
+    </dialog>
   </AppShell>
 }

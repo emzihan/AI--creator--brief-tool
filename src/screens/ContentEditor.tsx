@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ReferenceCard } from '../components/ReferenceCard'
 import { Actions, Button, Field, Heading, Page, Panel, SectionTitle } from '../components/ui'
 import { referenceError } from '../features/brief/validation'
-import { briefFormat, creativeReferences, type BriefDraft, type ItemGroup, type ProductInput, type SellingPointPair } from '../features/brief/model'
+import { briefFormat, creativeReferences, productDetails, type BriefDraft, type ItemGroup, type ProductInput, type SellingPointPair } from '../features/brief/model'
 
 export function ContentEditor({ product, draft, onProductChange, onHookChange, onPairChange, onRegenerate, onReferenceChange, onBack, onPreview, regenerating }: {
   regenerating: string | null; product: ProductInput; draft: BriefDraft; onProductChange: (product: ProductInput) => void
@@ -23,7 +23,7 @@ export function ContentEditor({ product, draft, onProductChange, onHookChange, o
   }
   const previewButton = <Button primary onClick={preview}>Visual Preview →</Button>
   return <Page className="max-w-[1248px] py-10">
-    <Heading eyebrow="Content Editor" title="Make the brief your own" action={previewButton}>{product.name} · {briefFormat}</Heading>
+    <Heading eyebrow="Content Editor" title="Make the brief your own" action={<div className="flex flex-wrap gap-3"><Button onClick={onBack}>← Back to Input</Button>{previewButton}</div>}>{product.name} · {briefFormat} · Mock generation</Heading>
     <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(290px,1fr)] xl:grid-cols-[minmax(0,800px)_minmax(0,416px)]">
       <div className="grid min-w-0 gap-7">
         <section className="grid gap-3">
@@ -62,7 +62,7 @@ export function ContentEditor({ product, draft, onProductChange, onHookChange, o
           <hr className="border-line" />
           <Field label="Must Mention" multiline value={product.mustMention} onChange={mustMention => onProductChange({ ...product, mustMention })} />
           <Field label="Hashtags" multiline value={product.hashtags} onChange={hashtags => onProductChange({ ...product, hashtags })} />
-          {product.variants && <p className="text-[13px] wrap-anywhere">Colors/Sizes: {product.variants}</p>}
+          {productDetails(product) && <p className="text-[13px] wrap-anywhere">{productDetails(product)}</p>}
           <hr className="border-line" />
           <p className="text-sm font-semibold">Regenerate one item, not the brief</p>
           <p className="text-[13px] leading-5 text-muted">Compare the current wording with a new suggestion. Nothing is replaced until you choose Use New. Other content stays unchanged.</p>

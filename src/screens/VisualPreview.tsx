@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ReferenceCard } from '../components/ReferenceCard'
 import { Actions, Button, Heading, Page, SectionTitle } from '../components/ui'
-import { briefFormat, creativeReferences, type BriefDraft, type DraftItem, type ProductInput } from '../features/brief/model'
+import { briefFormat, creativeReferences, productDetails, type BriefDraft, type DraftItem, type ProductInput } from '../features/brief/model'
 
 function BriefList({ title, hint, items }: { title: string; hint: string; items: DraftItem[] }) {
   return <section className="brief-print-list grid gap-4">
@@ -62,7 +62,7 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, onEd
         <div className="brief-print-product-copy grid min-w-0 gap-3">
           <h2 className="text-[28px] leading-tight font-semibold wrap-anywhere text-black">{product.name}</h2>
           <p className="text-sm leading-[21px] whitespace-pre-wrap wrap-anywhere text-muted">{product.description}</p>
-          {product.variants && <p className="text-[13px] wrap-anywhere text-muted">Colors/Sizes: {product.variants}</p>}
+          {productDetails(product) && <p className="text-[13px] wrap-anywhere text-muted">{productDetails(product)}</p>}
         </div>
       </section>
       <div className="brief-print-copy grid items-start gap-6 border-t border-line pt-6 pb-3 md:grid-cols-2">
