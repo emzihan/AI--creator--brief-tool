@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 const steps = ['Product Input', 'Edit Content', 'Preview & Export'] as const
 export type Step = 0 | 1 | 2 | 3 | 4
 
-export function AppShell({ step, children, onCreateNew, onHome }: { step: Step; children: ReactNode; onCreateNew?: () => void; onHome?: () => void }) {
+export function AppShell({ step, children, onCreateNew, onHome, onLibrary }: { step: Step; children: ReactNode; onCreateNew?: () => void; onHome?: () => void; onLibrary?: () => void }) {
   // Preserve workflow states: generation is a transition, not a numbered step.
   const current = step <= 2 ? 0 : step === 3 ? 1 : 2
   return <>
@@ -20,8 +20,11 @@ export function AppShell({ step, children, onCreateNew, onHome }: { step: Step; 
           <rect x="6" y="4" width="24" height="30" rx="4" fill="#161823" />
           <path d="M12 13h12M12 19h12M12 25h7" stroke="white" strokeWidth="2" strokeLinecap="round" />
         </svg>Creator Brief</button>
+        <div className="flex flex-wrap items-center gap-2">
+        {onLibrary && <button type="button" className="ui-button ui-button-tertiary" onClick={onLibrary}>My Briefs</button>}
         {onCreateNew ? <button type="button" className="ui-button ui-button-secondary" onClick={onCreateNew}>Create New Brief</button>
           : <span className="header-caption">Made for creator marketing</span>}
+        </div>
       </div>
     </header>
     {step !== 0 && <nav aria-label="Brief progress" className="progress-nav print:hidden">

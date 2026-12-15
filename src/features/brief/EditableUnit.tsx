@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button, Field } from '../../components/ui'
 
-export function EditableUnit({ label, savedTitle, savedText, busy, error, onSave, onRegenerate }: {
-  label: string; savedTitle?: string; savedText: string; busy: boolean; error?: string
+export function EditableUnit({ label, savedTitle, savedText, busy, error, persistenceError, onSave, onRegenerate }: {
+  label: string; savedTitle?: string; savedText: string; busy: boolean; error?: string; persistenceError?: boolean
   onSave: (text: string, title?: string) => void; onRegenerate: () => void
 }) {
   const [editing, setEditing] = useState(false)
@@ -30,7 +30,7 @@ export function EditableUnit({ label, savedTitle, savedText, busy, error, onSave
     setEditing(false); setValidate(false)
     requestAnimationFrame(() => document.getElementById(headingId + '-edit')?.focus({ preventScroll: true }))
   }
-  return <div className={'ui-panel editor-unit grid ' + (paired ? 'editor-unit-pair gap-3 p-4 sm:p-5' : 'editor-unit-hook gap-4 p-5 sm:p-6')} role="group" aria-label={label} aria-busy={busy}>
+  return <div className={'ui-panel editor-unit grid ' + (paired ? 'editor-unit-pair gap-3 p-4 sm:p-5' : 'editor-unit-hook gap-4 p-5 sm:p-6')} role="group" aria-label={label} aria-busy={busy} data-unsaved={editing && dirty ? true : undefined}>
     <div className={'flex flex-wrap items-center justify-between gap-2 ' + (paired ? 'border-b border-line pb-3' : '')}>
       <h3 id={headingId} className="text-sm font-semibold text-muted">{paired ? label.replace(/^Pair (\d+)$/, (_, number: string) => 'POINT ' + number.padStart(2, '0')) : label}</h3>
       <div className="flex gap-1">
@@ -67,6 +67,6 @@ export function EditableUnit({ label, savedTitle, savedText, busy, error, onSave
     </dl> : <p className="text-base leading-7 whitespace-pre-wrap wrap-anywhere">{savedText}</p>}
     {busy && <p role="status" className="text-xs text-teal">Creating an alternative for this item…</p>}
     {error && <p role="alert" className="rounded-lg bg-soft-pink p-3 text-sm text-danger">{error}</p>}
-    {status && <p role="status" className="text-xs text-teal">✓ {status}</p>}
+    {status && (persistenceError ? <p role="alert" className="text-xs text-danger">Changes are in this tab but could not be saved to browser storage. Use Retry Save above.</p> : <p role="status" className="text-xs text-teal">✓ {status}</p>)}
   </div>
 }

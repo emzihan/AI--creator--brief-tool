@@ -44,11 +44,11 @@ test('Mock API workflow preserves editing, comparison, persistence and preview; 
     const pageErrors: string[] = []
     page.on('pageerror', error => pageErrors.push(error.message))
     await page.goto(url)
-    await button('Create a Brief').click()
+    await button('Create New Brief').click()
     await field('Product Name *').fill(product.name)
     await field('Product Description *').fill(product.description)
     await field('Selling Points *').fill(product.keywords)
-    const before = () => page.evaluate(() => JSON.parse(localStorage.getItem('creator-brief.current')!).brief)
+    const before = async () => { await page.waitForFunction(() => document.querySelector('[data-saving=true]') === null); return page.evaluate(() => (JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs.find((item: { id: string }) => item.id === location.hash.split('/')[2]) ?? JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs[0]).brief) }
     // Simulate backend failure, then retry manually using the same inputs.
     await page.route('**/api/brief', route => route.fulfill({
       status: 502, contentType: 'application/json',
@@ -186,7 +186,7 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     const page = await browser.newPage({ acceptDownloads: true })
     const { button, field, unit } = controls(page)
     await page.goto('http://127.0.0.1:' + (vite.httpServer!.address() as AddressInfo).port)
-    const snapshot = () => page.evaluate(() => localStorage.getItem('creator-brief.current')!)
+    const snapshot = async () => { await page.waitForFunction(() => document.querySelector('[data-saving=true]') === null); return page.evaluate(() => { const record = JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs.find((item: { id: string }) => item.id === location.hash.split('/')[2]); return JSON.stringify({ brief: record.brief, screen: record.stage }) }) }
     const imageCount = () => page.evaluate(() => new Promise<number>((resolve, reject) => {
       const open = indexedDB.open('creator-brief', 1)
       open.onerror = () => reject(open.error)
@@ -206,7 +206,7 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     }
     let generations = 0
     page.on('request', request => { if (request.url().endsWith('/api/brief')) generations++ })
-    await button('Create a Brief').click()
+    await button('Create New Brief').click()
     await field('Product Name *').fill('Everyday Running Shoes')
     await field('Product Description *').fill('Lightweight running shoes designed for daily use, suitable for commuting and casual walks.')
     for (const value of ['', '   ', ', ， ; ；']) {
@@ -267,15 +267,15 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     assert.equal(await contentValue(page, 'Hook option 1'), 'My saved running shoe hook')
     // Emulate a saved V2 draft whose combined field cannot be safely split.
     await page.evaluate(() => {
-      const data = JSON.parse(localStorage.getItem('creator-brief.current')!)
+      const record = JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs.find((item: { id: string }) => item.id === location.hash.split('/')[2]); const data = { brief: record.brief, screen: record.stage }
       data.brief.version = 2
       data.brief.product.variants = 'Charcoal, Chalk · 750 ml / gift size'
       for (const key of ['price', 'color', 'size', 'keywords']) delete data.brief.product[key]
-      localStorage.setItem('creator-brief.current', JSON.stringify(data))
+      localStorage.setItem('creator-brief.current', JSON.stringify(data)); localStorage.removeItem('creator-brief.workspace'); history.replaceState(null, '', '#/' + data.screen)
     })
     await page.reload()
-    assert.equal(await contentValue(page, 'Hook option 1'), 'My saved running shoe hook')
-    await button('← Back to Input').click()
+    await field('Colors/Sizes (legacy)').waitFor()
+    assert.equal(JSON.parse(await snapshot()).brief.draft.hooks[0].text, 'My saved running shoe hook')
     assert.equal(await field('Colors/Sizes (legacy)').inputValue(), 'Charcoal, Chalk · 750 ml / gift size')
     assert.equal(await field('Color (optional)').inputValue(), '')
     assert.equal(await field('Size (optional)').inputValue(), '')
@@ -288,50 +288,12 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     await field('Selling Points *').fill('Lightweight design, Everyday use, Commuting and casual walks')
     await button('Return to Editor →').click()
     assert.equal(generations, 1)
-    await editUnit(page, 'Hook option 1')
-    await field('Hook option 1').fill('Temporary edit kept on cancellation')
-    const beforeCancel = await snapshot()
     await button('Create New Brief').click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
-    assert.equal(await contentValue(page, 'Hook option 1'), 'Temporary edit kept on cancellation')
-    assert.equal(await snapshot(), beforeCancel)
-    assert.equal(await imageCount(), 1)
-    await unit('Hook option 1').getByRole('button', { name: 'Cancel', exact: true }).click()
-    await button('Regenerate Hook option 1').click()
-    await page.getByRole('heading', { name: 'Current Version', exact: true }).waitFor()
-    await button('Close comparison').click()
-    await button('Create New Brief').click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Replace Current Brief', exact: true }).click()
-    await page.getByRole('heading', { name: 'Tell us about your product', exact: true }).waitFor()
-    const reset = JSON.parse(await snapshot())
-    assert.equal(reset.brief.version, 3)
-    assert.equal(reset.brief.product.name, '')
-    assert.equal(reset.brief.product.image, null)
-    assert.equal(reset.brief.product.variants, '')
-    assert.equal(reset.brief.draft, null)
-    assert.equal(reset.resetPending, undefined)
-    assert.equal(await imageCount(), 0)
-    await page.reload()
+    await field('Product Name *').waitFor()
     assert.equal(await field('Product Name *').inputValue(), '')
-    assert.equal(await page.getByRole('button', { name: 'Return to Editor →', exact: true }).count(), 0)
-    // Interrupt IDB cleanup. A reload must keep the reset marker and offer completion.
-    await field('Product Name *').fill(product.name)
-    await field('Product Description *').fill(product.description)
-    await field('Selling Points *').fill(product.keywords)
-    await upload()
-    await button('Generate Brief →').click()
-    await page.getByRole('heading', { name: 'Make the brief your own', exact: true }).waitFor()
-    await page.evaluate(() => { IDBObjectStore.prototype.clear = () => { throw new Error('Simulated image cleanup failure') } })
-    await button('Create New Brief').click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Replace Current Brief', exact: true }).click()
-    await page.getByRole('alert').filter({ hasText: 'reset could not finish' }).waitFor()
-    assert.equal(JSON.parse(await snapshot()).resetPending, true)
-    await page.reload()
-    await button('Retry Reset').click()
-    await page.getByRole('heading', { name: 'Tell us about your product', exact: true }).waitFor()
-    assert.equal(await imageCount(), 0)
-    assert.equal(JSON.parse(await snapshot()).brief.draft, null)
-    assert.equal(JSON.parse(await snapshot()).resetPending, undefined)
+    await button('My Briefs').click()
+    await page.getByRole('heading', { name: 'My Briefs', exact: true }).waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Open Brief: Everyday Running Shoes', exact: true }).count(), 1)
   } finally {
     await browser?.close()
     await vite.close()
@@ -352,7 +314,7 @@ test('PDF Product Description, Color and Size occupy separate optional rows and 
     const page = await browser.newPage({ acceptDownloads: true })
     const { button, field, unit } = controls(page)
     await page.goto('http://127.0.0.1:' + (vite.httpServer!.address() as AddressInfo).port)
-    await button('Create a Brief').click()
+    await button('Create New Brief').click()
     await field('Product Name *').fill('Everyday Running Shoes')
     await field('Product Description *').fill('Lightweight running shoes designed for daily use, suitable for commuting and casual walks.')
     await field('Selling Points *').fill('Lightweight design, Everyday use, Commuting and casual walks')
@@ -429,7 +391,7 @@ test('a blank saved image ID shows recoverable storage error after refresh inste
     browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' })
     const page = await browser.newPage()
     await page.goto('http://127.0.0.1:' + (vite.httpServer!.address() as AddressInfo).port)
-    await page.getByRole('button', { name: 'Create a Brief', exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Create New Brief', exact: true }).waitFor()
     const { initialBrief } = await import('../../src/features/brief/model.ts')
     const { mockService } = await import('../../server/mockService.ts')
     const output = await mockService.generate({ product })
@@ -444,7 +406,7 @@ test('a blank saved image ID shows recoverable storage error after refresh inste
     for (const id of ['', ' \t ']) {
       brief.product.image = { id, name: 'product.png', type: 'image/png' }
       const raw = JSON.stringify({ brief, screen: 'preview' })
-      await page.evaluate(value => localStorage.setItem('creator-brief.current', value), raw)
+      await page.evaluate(value => { localStorage.removeItem('creator-brief.workspace'); localStorage.setItem('creator-brief.current', value) }, raw)
       for (let refresh = 0; refresh < 2; refresh++) {
         await page.reload()
         await page.getByRole('heading', { name: 'Your saved brief needs attention', exact: true }).waitFor()
@@ -456,8 +418,8 @@ test('a blank saved image ID shows recoverable storage error after refresh inste
     }
     // A repaired reference lets the existing loader report a missing blob and enables export.
     brief.product.image = { id: 'repaired-image-id', name: 'product.png', type: 'image/png' }
-    await page.evaluate(value => localStorage.setItem('creator-brief.current', JSON.stringify({ brief: value, screen: 'preview' })), brief)
-    await page.getByRole('button', { name: 'Retry Restore', exact: true }).click()
+    await page.evaluate(value => { localStorage.removeItem('creator-brief.workspace'); localStorage.setItem('creator-brief.current', JSON.stringify({ brief: value, screen: 'preview' })); history.replaceState(null, '', '#/preview') }, brief)
+    await page.reload()
     await page.getByRole('heading', { name: 'Your creator brief.', exact: true }).waitFor()
     await page.getByRole('alert').filter({ hasText: 'saved product image couldn’t be opened' }).waitFor()
     await page.locator('.pdf-paper[data-rendered=true]').waitFor()
@@ -480,13 +442,13 @@ test('Sprint 2 landing-first routes preserve drafts and images, safely resume, r
     browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' })
     const page = await browser.newPage()
     const { button, field } = controls(page)
-    const snapshot = () => page.evaluate(() => JSON.parse(localStorage.getItem('creator-brief.current')!).brief)
+    const snapshot = async () => { await page.waitForFunction(() => document.querySelector('[data-saving=true]') === null); return page.evaluate(() => (JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs.find((item: { id: string }) => item.id === location.hash.split('/')[2]) ?? JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs[0]).brief) }
     let calls = 0
     page.on('request', request => { if (request.url().endsWith('/api/brief')) calls++ })
     await page.goto(url)
     assert.equal(await page.locator('.progress-step').count(), 0)
-    await button('Create a Brief').click()
-    assert.ok(page.url().endsWith('#/input'))
+    await button('Create New Brief').click()
+    await page.waitForURL(/\/input$/)
     for (const width of [1440, 375]) {
       await page.setViewportSize({ width, height: 1000 })
       const layout = await page.locator('form').evaluate(form => {
@@ -504,11 +466,11 @@ test('Sprint 2 landing-first routes preserve drafts and images, safely resume, r
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.getByRole('link', { name: 'Skip to content' }).focus()
     await page.keyboard.press('Enter')
-    assert.ok(page.url().endsWith('#/input'))
+    await page.waitForURL(/\/input$/)
     // An untouched initialized form is not a meaningful saved draft.
     await button('Creator Brief home').click()
-    assert.equal(await button('Create a Brief').count(), 1)
-    await button('Create a Brief').click()
+    assert.equal(await button('Create New Brief').count(), 1)
+    await button('Create New Brief').click()
     await button('Generate Brief →').click()
     await page.getByRole('alert').filter({ hasText: 'Enter a product name.' }).waitFor()
     await field('Product Name *').fill(product.name)
@@ -533,23 +495,20 @@ test('Sprint 2 landing-first routes preserve drafts and images, safely resume, r
     await page.locator('.pdf-paper[data-rendered=true]').waitFor()
     await page.reload()
     await page.getByRole('heading', { name: 'Your creator brief.', exact: true }).waitFor()
-    assert.ok(page.url().endsWith('#/preview'))
+    assert.ok(page.url().endsWith('/preview'))
     const previousCalls = calls
     await page.goto(url)
-    await button('Continue Draft').waitFor()
+    await button('Continue Last Brief').waitFor()
     assert.equal(await page.locator('.progress-step').count(), 0)
     assert.match(await page.locator('.saved-draft-summary').innerText(), /Preview & Export/)
     assert.deepEqual(await snapshot(), saved)
     await page.reload()
-    await button('Continue Draft').click()
+    await button('Continue Last Brief').click()
     await page.locator('.pdf-paper[data-rendered=true]').waitFor()
     assert.ok((await snapshot()).product.image)
     assert.equal(calls, previousCalls)
     await button('Creator Brief home').click()
-    await button('Create New Brief').click()
-    await button('Cancel').click()
-    assert.deepEqual(await snapshot(), saved)
-    await button('Continue Draft').click()
+    await button('Continue Last Brief').click()
     await button('← Back to Editor').click()
     await button('← Back to Input').click()
     assert.equal(await field('Product Name *').inputValue(), product.name)
@@ -557,13 +516,14 @@ test('Sprint 2 landing-first routes preserve drafts and images, safely resume, r
     assert.equal(await field('Product Name *').inputValue(), product.name)
     // Interrupted/transient and invalid locations always recover to safe input.
     await page.evaluate(() => {
-      const data = JSON.parse(localStorage.getItem('creator-brief.current')!)
+      const record = JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs.find((item: { id: string }) => item.id === location.hash.split('/')[2]); const data = { brief: record.brief, screen: record.stage }
       data.screen = 'loading'
-      localStorage.setItem('creator-brief.current', JSON.stringify(data))
+      localStorage.setItem('creator-brief.current', JSON.stringify(data)); localStorage.removeItem('creator-brief.workspace'); history.replaceState(null, '', '#/' + data.screen)
     })
     await page.goto(url + '#/loading')
+    await page.reload()
     await field('Product Name *').waitFor()
-    assert.ok(page.url().endsWith('#/input'))
+    await page.waitForURL(/\/input$/)
     assert.deepEqual(await snapshot(), saved)
     await page.goto(url + '#/not-a-stage')
     await field('Product Name *').waitFor()
@@ -603,13 +563,10 @@ test('Sprint 2 landing-first routes preserve drafts and images, safely resume, r
     await page.getByRole('heading', { name: 'Make the brief your own' }).waitFor()
     await button('Creator Brief home').click()
     await button('Create New Brief').click()
-    await button('Replace Current Brief').click()
     await field('Product Name *').waitFor()
     assert.equal(await field('Product Name *').inputValue(), '')
-    assert.equal((await snapshot()).draft, null)
-    assert.equal((await snapshot()).product.image, null)
     await page.reload()
-    assert.equal(await field('Product Name *').inputValue(), '')
+    await button('Create New Brief').waitFor()
   } finally {
     await browser?.close()
     await vite.close()
@@ -629,13 +586,13 @@ test('Sprint 3 read-first editor, local editing, comparison dismissal and explic
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
     const { button, field, unit } = controls(page)
     await page.goto('http://127.0.0.1:' + (vite.httpServer!.address() as AddressInfo).port)
-    await button('Create a Brief').click()
+    await button('Create New Brief').click()
     await field('Product Name *').fill(product.name)
     await field('Product Description *').fill(product.description)
     await field('Selling Points *').fill(product.keywords)
     await button('Generate Brief →').click()
     await button('Edit Hook option 1').waitFor()
-    const snapshot = () => page.evaluate(() => JSON.parse(localStorage.getItem('creator-brief.current')!).brief)
+    const snapshot = async () => { await page.waitForFunction(() => document.querySelector('[data-saving=true]') === null); return page.evaluate(() => (JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs.find((item: { id: string }) => item.id === location.hash.split('/')[2]) ?? JSON.parse(localStorage.getItem('creator-brief.workspace')!).briefs[0]).brief) }
     const original = await snapshot()
     for (const label of ['Hook option 1', 'Hook option 2', 'Hook option 3', 'Pair 1', 'Pair 2', 'Pair 3']) {
       assert.equal(await unit(label).getByRole('textbox').count(), 0)
@@ -822,7 +779,7 @@ test('horizontal point cards wrap long bilingual content and stack on mobile in 
     const page = await browser.newPage()
     const { button, field, unit } = controls(page)
     await page.goto('http://127.0.0.1:' + (vite.httpServer!.address() as AddressInfo).port)
-    await button('Create a Brief').click()
+    await button('Create New Brief').click()
     await field('Product Name *').fill(product.name)
     await field('Product Description *').fill(product.description)
     await field('Selling Points *').fill(product.keywords)

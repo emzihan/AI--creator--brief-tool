@@ -1,18 +1,17 @@
-import { useDialogAccessibility } from '../components/useDialogAccessibility'
-import { entryStage, hasMeaningfulDraft, resumeStage } from '../features/brief/navigation'
-import { Button, Page } from '../components/ui'
+import { entryStage } from '../features/brief/navigation'
 import { generateBrief, regenerateContent } from '../features/brief/generationClient'
 import { createRequestCoordinator } from '../features/brief/requestCoordinator'
 import { productContext, sellingPoints } from '../../shared/aiContracts.ts'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AppShell, type Step } from '../components/AppShell'
 import { ItemComparison } from '../features/brief/ItemComparison'
-import { type BriefScreen, type CurrentBrief, type SellingPointPair, type ItemGroup, type ProductInput as Product } from '../features/brief/model'
+import { type CurrentBrief, type SellingPointPair, type ItemGroup, type ProductInput as Product } from '../features/brief/model'
 import { generationSource, assembleBrief } from '../features/brief/generation'
-import { beginBriefReset, finishBriefReset, startNewBriefSafely, readCurrentBrief, readImage, removeImage, saveCurrentBrief, saveImage } from '../features/brief/storage'
+import { readImage, removeImage, saveImage } from '../features/brief/storage'
 import { GenerationFailure, GenerationLoading } from '../features/generation/GenerationState'
 import { ContentEditor } from '../screens/ContentEditor'
-import { Landing } from '../screens/Landing'
+import { WorkspaceApp } from './WorkspaceApp'
+import type { SavedBrief, Stage } from '../features/brief/workspace'
 import { ProductInput } from '../screens/ProductInput'
 import { VisualPreview } from '../screens/VisualPreview'
 
@@ -43,22 +42,17 @@ function useImageUrl(id: string | undefined) {
   return preview?.id === id ? preview : undefined
 }
 
-export default function App() {
-  const [saved] = useState(readCurrentBrief)
+export default function App() { return <WorkspaceApp Workflow={BriefWorkflow} /> }
+
+export function BriefWorkflow({ record, onSave, onHome, onLibrary, onNew }: {
+  record: SavedBrief; onSave: (brief: CurrentBrief, stage: Stage) => Promise<void>; onHome: () => void; onLibrary: () => void; onNew: () => void
+}) {
+  const saved = { brief: record.brief, screen: record.stage }
   const [brief, setBrief] = useState<CurrentBrief>(saved.brief)
-  const [view, setView] = useState<View>(() => ({ name: entryStage(window.location.hash, saved.brief) }))
-  const lastStage = useRef(resumeStage(saved.brief, saved.screen))
-  const [resetPending, setResetPending] = useState(saved.resetPending ?? false)
-  const resetLock = useRef(saved.resetPending ?? false)
-  const resetBusy = useRef(false)
-  const [resetting, setResetting] = useState(false)
-  const [resetError, setResetError] = useState('')
-  const resetDialog = useRef<HTMLDialogElement>(null)
-  useDialogAccessibility(resetDialog)
-  const imageWrites = useRef(new Set<Promise<void>>())
+  const [view, setView] = useState<View>(() => ({ name: entryStage('#/' + window.location.hash.split('/').at(-1), saved.brief) }))
+  const briefRef = useRef(brief)
+  briefRef.current = brief
   const imageRevision = useRef(0)
-  const [session, setSession] = useState(0)
-  const [restoreBlocked, setRestoreBlocked] = useState(saved.blocked)
   const [retrySave, setRetrySave] = useState(0)
   const [regenerating, setRegenerating] = useState<string | null>(null)
   const [regenerationError, setRegenerationError] = useState('')
@@ -66,46 +60,20 @@ export default function App() {
   const requests = useRef(createRequestCoordinator())
   const [generationError, setGenerationError] = useState('')
   const [storageError, setStorageError] = useState(false)
-  const persistedImageId = useRef(saved.brief.product.image?.id)
   const { product, draft } = brief
   const image = useImageUrl(product.image?.id)
 
   useEffect(() => {
-    if (restoreBlocked || resetLock.current) return
-    const screen: BriefScreen = view.name === 'landing' ? lastStage.current : view.name === 'comparison' ? 'editor'
-      : view.name === 'loading' || view.name === 'failure' ? 'input' : view.name
-    lastStage.current = screen
-    try {
-      saveCurrentBrief(brief, screen)
-      setStorageError(false)
-      const previousId = persistedImageId.current
-      persistedImageId.current = product.image?.id
-      if (previousId && previousId !== product.image?.id) void removeImage(previousId).catch(() => {})
-    } catch {
-      setStorageError(true)
-    }
-  }, [brief, product.image?.id, view.name, restoreBlocked, retrySave, resetPending])
+    let active = true
+    const screen = view.name === 'comparison' ? 'editor' : view.name === 'loading' || view.name === 'failure' || view.name === 'landing' ? 'input' : view.name
+    void onSave(briefRef.current, screen).then(() => { if (active) setStorageError(false) }).catch(() => { if (active) setStorageError(true) })
+    return () => { active = false }
+  }, [view.name, retrySave, onSave])
 
   useEffect(() => {
-    const stage = view.name === 'landing' ? '' : view.name === 'comparison' ? 'editor'
-      : view.name === 'loading' || view.name === 'failure' ? 'input' : view.name
-    const hash = stage ? '#/' + stage : ''
-    if (window.location.hash !== hash) window.history.replaceState(null, '', window.location.pathname + window.location.search + hash)
-  }, [view.name])
-
-  useEffect(() => {
-    function handleHash() {
-      requests.current.cancel()
-      setRegenerating(null)
-      setRegenerationError('')
-      const name = entryStage(window.location.hash, brief)
-      const hash = name === 'landing' ? '' : '#/' + name
-      if (window.location.hash !== hash) window.history.replaceState(null, '', window.location.pathname + window.location.search + hash)
-      setView({ name })
-    }
-    window.addEventListener('hashchange', handleHash)
-    return () => window.removeEventListener('hashchange', handleHash)
-  }, [brief])
+    const stage = view.name === 'comparison' ? 'editor' : view.name === 'loading' || view.name === 'failure' || view.name === 'landing' ? 'input' : view.name
+    window.history.replaceState(null, '', '#/brief/' + record.id + '/' + stage)
+  }, [view.name, record.id])
 
   const workflowView = view.name === 'comparison' ? 'editor' : view.name
   useEffect(() => {
@@ -113,84 +81,44 @@ export default function App() {
     document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
   }, [workflowView])
 
-  useEffect(() => () => requests.current.cancel(), [])
+  useLayoutEffect(() => () => { requests.current.cancel(); imageRevision.current++ }, [])
 
   function invalidateRequest() {
     requests.current.cancel()
     setRegenerating(null)
   }
 
+  function commitBrief(next: CurrentBrief, stage: Stage = view.name === 'preview' ? 'preview' : view.name === 'input' ? 'input' : 'editor') {
+    briefRef.current = next
+    setBrief(next)
+    void onSave(next, stage).then(() => setStorageError(false)).catch(() => setStorageError(true))
+  }
   function updateProduct(updated: Product) {
     invalidateRequest()
-    setBrief(current => ({ ...current, product: updated }))
+    commitBrief({ ...briefRef.current, product: updated })
   }
-
   function updateHook(id: string, text: string) {
-    if (!text.trim()) return
+    if (!text.trim() || !briefRef.current.draft) return
     invalidateRequest()
-    setBrief(current => {
-      if (!current.draft) return current
-      const hooks = current.draft.hooks.map(item => item.id === id ? { ...item, text } : item)
-      return { ...current, draft: { ...current.draft, hooks } }
-    })
+    const current = briefRef.current
+    commitBrief({ ...current, draft: { ...current.draft!, hooks: current.draft!.hooks.map(item => item.id === id ? { ...item, text } : item) } })
   }
-
   function updatePair(id: string, changes: Partial<Pick<SellingPointPair, 'sellingPoint' | 'talkingPoint'>>) {
-    if (Object.values(changes).some(value => !value?.trim())) return
+    if (Object.values(changes).some(value => !value?.trim()) || !briefRef.current.draft) return
     invalidateRequest()
-    setBrief(current => {
-      if (!current.draft) return current
-      const talkingPoints = current.draft.talkingPoints.map(item => item.id === id ? { ...item, ...changes } : item)
-      return { ...current, draft: { ...current.draft, talkingPoints } }
-    })
+    const current = briefRef.current
+    commitBrief({ ...current, draft: { ...current.draft!, talkingPoints: current.draft!.talkingPoints.map(item => item.id === id ? { ...item, ...changes } : item) } })
   }
 
   async function uploadImage(file: File) {
-    if (resetLock.current) throw new Error('Reset in progress')
     const revision = imageRevision.current
     const id = crypto.randomUUID()
     const write = (async () => {
       await saveImage(id, file)
       if (revision !== imageRevision.current) { await removeImage(id); return }
-      setBrief(current => ({ ...current, product: { ...current.product, image: { id, name: file.name, type: file.type } } }))
+      commitBrief({ ...briefRef.current, product: { ...briefRef.current.product, image: { id, name: file.name, type: file.type } } })
     })()
-    imageWrites.current.add(write)
-    try { await write } finally { imageWrites.current.delete(write) }
-  }
-
-  async function resetDraft() {
-    if (resetBusy.current) return
-    resetBusy.current = true
-    setResetting(true)
-    setResetError('')
-    requests.current.cancel()
-    try {
-      const fresh = beginBriefReset()
-      resetLock.current = true
-      imageRevision.current++
-      setResetPending(true)
-      lastStage.current = 'input'
-      setBrief(fresh)
-      setView({ name: 'input' })
-      setSession(value => value + 1)
-      setRegenerating(null)
-      setRegenerationError('')
-      setGenerationError('')
-      setStorageError(false)
-      resetDialog.current?.close()
-      await Promise.allSettled([...imageWrites.current])
-      await finishBriefReset(fresh)
-      persistedImageId.current = undefined
-      resetLock.current = false
-      setResetPending(false)
-    } catch {
-      setRegenerating(null)
-      if (!resetLock.current && draft) setView({ name: 'editor' })
-      setResetError('The reset could not finish because local storage is unavailable. Retry to finish clearing this draft and its image.')
-    } finally {
-      resetBusy.current = false
-      setResetting(false)
-    }
+    await write
   }
 
   async function generate() {
@@ -213,7 +141,7 @@ export default function App() {
       const response = await generateBrief(product, { signal: operation.signal })
       if (!operation.isCurrent()) return
       const generated = assembleBrief(product, response, source)
-      setBrief(current => ({ ...current, draft: generated }))
+      commitBrief({ ...briefRef.current, draft: generated }, 'editor')
       setView({ name: 'editor' })
     } catch (failure) {
       if (operation.isCurrent()) {
@@ -268,14 +196,9 @@ export default function App() {
   const goToEditor = () => navigate('editor')
   let screen
   switch (view.name) {
-    case 'landing':
-      screen = <Landing onStart={goToInput} onContinue={() => navigate(resumeStage(brief, lastStage.current))}
-        onNew={() => { setResetError(''); resetDialog.current?.showModal() }}
-        summary={hasMeaningfulDraft(brief) ? { name: product.name, stage: { input: 'Product Input', editor: 'Edit Content', preview: 'Preview & Export' }[lastStage.current] } : undefined} />
-      break
     case 'input':
       screen = <ProductInput product={product} onChange={updateProduct}
-        onBack={draft ? goToEditor : () => setView({ name: 'landing' })}
+        onBack={draft ? goToEditor : onHome}
         onReturnToEditor={draft ? goToEditor : undefined} onGenerate={generate} onImage={uploadImage} />
       break
     case 'loading':
@@ -287,7 +210,7 @@ export default function App() {
     case 'editor':
     case 'comparison':
       screen = draft && <ContentEditor product={product} draft={draft} onProductChange={updateProduct} onHookChange={updateHook} onPairChange={updatePair}
-        onRegenerate={regenerate} regenerating={regenerating} regenerationError={regenerationError} errorItemId={errorItemId} imageUrl={image?.url}
+        onRegenerate={regenerate} regenerating={regenerating} regenerationError={regenerationError} errorItemId={errorItemId} imageUrl={image?.url} persistenceError={storageError}
         onBack={goToInput} onPreview={() => navigate('preview')} />
       break
     case 'preview':
@@ -295,37 +218,10 @@ export default function App() {
       break
   }
 
-  if (restoreBlocked) return <AppShell step={0}><Page className="max-w-[700px] py-12">
-    <h1 className="text-2xl font-semibold">Your saved brief needs attention</h1>
-    <p role="alert" className="my-5">We couldn’t restore the saved draft. Its original snapshot is preserved. Retry after browser storage is available, or start a new brief with a recovery copy.</p>
-    <div className="flex flex-wrap gap-3">
-      <Button onClick={() => {
-        const restored = readCurrentBrief()
-        if (!restored.blocked) { setBrief(restored.brief); setView({ name: restored.screen }); setRestoreBlocked(false) }
-      }}>Retry Restore</Button>
-      <Button onClick={() => {
-        try {
-          startNewBriefSafely()
-          const restored = readCurrentBrief()
-          if (restored.blocked) throw new Error('Restore failed')
-          setBrief(restored.brief); setView({ name: restored.screen }); setRestoreBlocked(false)
-        } catch { setStorageError(true) }
-      }}>Back Up &amp; Start New Brief</Button>
-    </div>
-    {storageError && <p role="alert" className="mt-4 text-sm">Storage is unavailable. The original snapshot is preserved. Try again when storage is available.</p>}
-  </Page></AppShell>
-
-  if (resetPending) return <AppShell step={1}><Page className="max-w-[700px] py-12">
-    <h1 className="text-2xl font-semibold">{resetting ? 'Starting a new brief…' : 'Finish starting your new brief'}</h1>
-    <p className="my-5">The previous draft has been replaced. Its image cleanup must finish before continuing.</p>
-    {resetError && <p role="alert" className="mb-4 text-sm">{resetError}</p>}
-    <Button disabled={resetting} onClick={resetDraft}>{resetting ? 'Clearing local image…' : 'Retry Reset'}</Button>
-  </Page></AppShell>
-
-  return <AppShell step={steps[view.name]} onHome={() => { invalidateRequest(); setView({ name: 'landing' }) }} onCreateNew={draft && view.name !== 'landing' ? () => { setResetError(''); resetDialog.current?.showModal() } : undefined}>
+  return <AppShell step={steps[view.name]} onHome={onHome} onLibrary={onLibrary} onCreateNew={onNew}>
     {storageError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">This brief couldn’t be saved on this device. Your changes may be lost on refresh. <button className="underline" onClick={() => setRetrySave(value => value + 1)}>Retry Save</button></p>}
     {image?.error && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">The saved product image couldn’t be opened. You can choose it again in Product Input.</p>}
-    <Fragment key={session}>{screen}</Fragment>
+    <Fragment>{screen}</Fragment>
     {view.name === 'comparison' && <ItemComparison group={view.group} index={view.index} current={view.current} suggestion={view.suggestion} onKeep={goToEditor}
       onUse={() => {
         if (view.group === 'hooks') updateHook(view.itemId, view.suggestion.text)
@@ -333,15 +229,5 @@ export default function App() {
         goToEditor()
       }} />}
 
-    <dialog ref={resetDialog} aria-labelledby="new-brief-title" aria-describedby="new-brief-copy"
-      className="app-modal m-auto w-[calc(100%-32px)] max-w-[500px] border border-line bg-white p-6 text-ink sm:p-7">
-      <h2 id="new-brief-title" className="text-2xl font-semibold">Create a new brief?</h2>
-      <p id="new-brief-copy" className="mt-3 text-sm text-muted">Your current locally saved draft, product inputs, edits, and uploaded image will be replaced. This cannot be undone.</p>
-      {resetError && <p role="alert" className="mt-3 text-sm">{resetError}</p>}
-      <div className="mt-6 flex flex-wrap justify-end gap-3">
-        <Button autoFocus disabled={resetting} onClick={() => resetDialog.current?.close()}>Cancel</Button>
-        <Button variant="destructive" disabled={resetting} onClick={resetDraft}>Replace Current Brief</Button>
-      </div>
-    </dialog>
   </AppShell>
 }

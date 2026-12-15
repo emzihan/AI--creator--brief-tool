@@ -55,7 +55,7 @@
   .action-bar-divided { border-top: 1px solid var(--color-line); }
   .app-header { background: white; border-bottom: 1px solid var(--color-line); }
   .header-inner { max-width: 1248px; margin-inline: auto; min-height: 80px; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .app-brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 650; letter-spacing: -.5px; }
+  .app-brand { white-space: nowrap; flex-shrink: 0; display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 650; letter-spacing: -.5px; }
   .brand-mark { width: 32px; height: 36px; flex-shrink: 0; }
   .header-caption { font-size: 13px; color: var(--color-muted); }
   .progress-nav { border-bottom: 1px solid var(--color-line); background: white; }
@@ -76,7 +76,7 @@
   .header-inner { min-height: 72px; padding-inline: 16px; gap: 8px; }
   .header-caption { display: none; }
   .app-brand { font-size: 17px; gap: 8px; }
-  .header-inner .ui-button { padding-inline: 12px; font-size: 12px; }
+  .header-inner .ui-button { padding-inline: 8px; font-size: 11px; }
   .progress-list { padding: 20px 16px; gap: 8px; align-items: start; }
   .progress-step { flex: 1; flex-direction: column; gap: 8px; font-size: 11px; text-align: center; line-height: 16px; }
   .progress-step:last-child { flex: 1; }
@@ -330,4 +330,8 @@
 @layer components {
   .app-modal { border-radius: var(--radius-modal); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
   .app-modal::backdrop { background: #16182366; }
+}
+
+@layer components {
+  .brief-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 160px; padding: 6px; border: 1px solid var(--color-line); border-radius: 8px; background: white; box-shadow: 0 6px 20px #16182312; }
 }

@@ -5,8 +5,8 @@ import { Actions, Button, Field, Heading, Page, SectionTitle } from '../componen
 import { referenceError } from '../features/brief/validation'
 import { creativeReferences, type BriefDraft, type ItemGroup, type ProductInput, type SellingPointPair } from '../features/brief/model'
 
-export function ContentEditor({ product, draft, onProductChange, onHookChange, onPairChange, onRegenerate, onBack, onPreview, regenerating, regenerationError, errorItemId, imageUrl }: {
-  regenerating: string | null; regenerationError: string; errorItemId: string | null; imageUrl?: string
+export function ContentEditor({ product, draft, onProductChange, onHookChange, onPairChange, onRegenerate, onBack, onPreview, regenerating, regenerationError, errorItemId, imageUrl, persistenceError }: {
+  regenerating: string | null; regenerationError: string; errorItemId: string | null; imageUrl?: string; persistenceError?: boolean
   product: ProductInput; draft: BriefDraft; onProductChange: (product: ProductInput) => void
   onHookChange: (id: string, text: string) => void
   onPairChange: (id: string, changes: Partial<Pick<SellingPointPair, 'sellingPoint' | 'talkingPoint'>>) => void; onRegenerate: (group: ItemGroup, id: string) => void
@@ -49,14 +49,14 @@ export function ContentEditor({ product, draft, onProductChange, onHookChange, o
       <section className="grid gap-4" aria-label="Hooks">
         <div className="section-accent section-accent-pink"><SectionTitle>Hooks</SectionTitle><p className="mt-1 text-sm text-muted">Three ways to start the conversation.</p></div>
         {draft.hooks.map((item, index) => <EditableUnit key={item.id} savedText={item.text} label={'Hook option ' + (index + 1)} busy={regenerating === item.id}
-          error={errorItemId === item.id ? regenerationError : undefined}
+          persistenceError={persistenceError} error={errorItemId === item.id ? regenerationError : undefined}
           onSave={text => onHookChange(item.id, text)} onRegenerate={() => onRegenerate('hooks', item.id)} />)}
       </section>
       <section className="grid gap-4" aria-label="Selling Points and Talking Points">
         <div className="section-accent section-accent-cyan"><SectionTitle>Selling Points &amp; Talking Points</SectionTitle><p className="mt-1 text-sm text-muted">What to highlight, and how to bring it to life.</p></div>
         {draft.talkingPoints.map((item, index) => <EditableUnit key={item.id}
           label={'Pair ' + (index + 1)} savedTitle={item.sellingPoint} savedText={item.talkingPoint} busy={regenerating === item.id}
-          error={errorItemId === item.id ? regenerationError : undefined}
+          persistenceError={persistenceError} error={errorItemId === item.id ? regenerationError : undefined}
           onSave={(talkingPoint, sellingPoint) => onPairChange(item.id, { talkingPoint, sellingPoint })}
           onRegenerate={() => onRegenerate('talkingPoints', item.id)} />)}
       </section>
@@ -66,7 +66,7 @@ export function ContentEditor({ product, draft, onProductChange, onHookChange, o
         </div>
         <div className="grid gap-3 sm:grid-cols-2">{references.map(reference => <ReferenceCard videoCard key={reference.id} reference={reference} />)}</div>
         {invalidSavedLinks && !editingLinks && <p role="alert" className="text-sm text-danger">A saved link needs attention. Edit Links to correct or remove it.</p>}
-        {editingLinks && <div role="group" aria-label="Edit reference links" className="ui-panel grid gap-4 p-5 sm:p-6">
+        {editingLinks && <div role="group" aria-label="Edit reference links" data-unsaved={JSON.stringify(links) !== JSON.stringify(product.referenceUrls) ? true : undefined} className="ui-panel grid gap-4 p-5 sm:p-6">
           {links.map((url, index) => <div key={index} className="flex items-start gap-2">
             <div className="min-w-0 flex-1"><Field label={'Reference Video URL ' + String(index + 1).padStart(2, '0')}
               id={'reference-video-' + index} type="url" value={url} onChange={value => setLinks(current => current.map((entry, position) => position === index ? value : entry))} error={referenceError(url)} /></div>

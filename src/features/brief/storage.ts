@@ -18,10 +18,9 @@ function items(value: unknown, fields: string[]) {
   })
 }
 
-export function readCurrentBrief(): RestoreResult {
+export function parseBriefSnapshot(raw: string | null): RestoreResult {
   const fallback = { brief: initialBrief, screen: 'landing' as const, blocked: false }
   try {
-    const raw = localStorage.getItem(storageKey)
     if (raw === null) return fallback
     const saved: unknown = JSON.parse(raw)
     if (!record(saved) || !record(saved.brief)) return { ...fallback, blocked: true }
@@ -66,13 +65,24 @@ export function readCurrentBrief(): RestoreResult {
   }
 }
 
+export function readCurrentBrief(): RestoreResult {
+  try { return parseBriefSnapshot(localStorage.getItem(storageKey)) }
+  catch { return { brief: initialBrief, screen: 'landing', blocked: true } }
+}
+
+function assertLegacyOnly() {
+  if (localStorage.getItem('creator-brief.workspace') !== null) throw new Error('Single-draft reset is disabled for a multi-brief workspace.')
+}
+
 export function startNewBriefSafely() {
+  assertLegacyOnly()
   const raw = localStorage.getItem(storageKey)
   if (raw !== null) localStorage.setItem(storageKey + '.recovery.' + crypto.randomUUID(), raw)
   saveCurrentBrief(initialBrief, 'landing')
 }
 
 export function saveCurrentBrief(brief: CurrentBrief, screen: BriefScreen) {
+  assertLegacyOnly()
   localStorage.setItem(storageKey, JSON.stringify({ brief, screen }))
 }
 
@@ -103,11 +113,13 @@ export const removeImage = (id: string) => imageOperation('readwrite', store => 
 
 // A durable reset marker prevents a refresh from restoring old data between the two storage operations.
 export function beginBriefReset() {
+  assertLegacyOnly()
   const fresh: CurrentBrief = structuredClone(initialBrief)
   localStorage.setItem(storageKey, JSON.stringify({ brief: fresh, screen: 'input', resetPending: true }))
   return fresh
 }
 export async function finishBriefReset(brief: CurrentBrief) {
+  assertLegacyOnly()
   await imageOperation('readwrite', store => store.clear())
   saveCurrentBrief(brief, 'input')
 }
