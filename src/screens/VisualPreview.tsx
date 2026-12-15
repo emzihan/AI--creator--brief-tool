@@ -9,7 +9,7 @@ function BriefList({ title, hint, items }: { title: string; hint: string; items:
     <p className="text-[13px] text-muted">{hint}</p>
     <ol className="grid gap-4">
       {items.map((item, index) => <li key={item.id} className="flex items-start gap-4">
-        <span aria-hidden="true" className="text-sm text-muted">{String(index + 1).padStart(2, '0')}</span>
+        <span aria-hidden="true" className="shrink-0 whitespace-nowrap text-sm text-muted">{String(index + 1).padStart(2, '0')}</span>
         <p className="min-w-0 text-[15px] leading-[23px] whitespace-pre-wrap wrap-anywhere">{item.text}</p>
       </li>)}
     </ol>
@@ -44,7 +44,7 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, onEd
       <Heading eyebrow="Visual Preview" title="Your creator brief" action={previewActions}>Read-only preview · Standardized layout · No layout customization</Heading>
     </div>
     {exportMessage && <p role="alert" className="mt-5 border border-control bg-surface p-4 text-sm">{exportMessage}</p>}
-    <article className="brief-print mt-7 grid gap-7 md:p-10">
+    <article className="brief-print ui-panel mt-7 grid gap-7 p-5 md:p-10">
       <div className="brief-print-header flex flex-wrap items-center justify-between gap-2 text-muted">
         <p className="text-xs font-semibold tracking-[1px]">CREATOR BRIEF</p>
         <p className="text-sm">{briefFormat}</p>
@@ -71,7 +71,7 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, onEd
           <h2 className="text-xl font-semibold">Selling Points &amp; Talking Points</h2>
           <ol className="grid gap-4">
             {draft.talkingPoints.map((pair, index) => <li key={pair.id} className="flex gap-4">
-              <span aria-hidden="true" className="text-sm text-muted">{String(index + 1).padStart(2, '0')}</span>
+              <span aria-hidden="true" className="shrink-0 whitespace-nowrap text-sm text-muted">{String(index + 1).padStart(2, '0')}</span>
               <div className="min-w-0">
                 <h3 className="font-semibold wrap-anywhere">{pair.sellingPoint}</h3>
                 <p className="mt-1 text-sm whitespace-pre-wrap wrap-anywhere">{pair.talkingPoint}</p>
@@ -101,6 +101,6 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, onEd
         </dl>
       </section>}
     </article>
-    <div className="mt-7 print:hidden"><Actions><p className="text-[13px] text-muted">Need to change the wording? Return to the editor. This layout is fixed.</p>{previewActions}</Actions></div>
+    <div className="mt-7 print:hidden"><Actions>{editButton}<Button primary disabled={exporting || Boolean(product.image && !imageUrl && !imageUnavailable)} onClick={downloadBrief}>{exporting ? 'Preparing PDF…' : 'Export PDF'}</Button></Actions></div>
   </Page>
 }

@@ -1,24 +1,35 @@
 import type { ReactNode } from 'react'
 
-const steps = ['Start', 'Product input', 'Generate', 'Edit content', 'Visual preview'] as const
+const steps = ['Product Input', 'Edit Content', 'Preview & Export'] as const
 export type Step = 0 | 1 | 2 | 3 | 4
 
-export function AppShell({ step, children }: { step: Step; children: ReactNode }) {
+export function AppShell({ step, children, onCreateNew }: { step: Step; children: ReactNode; onCreateNew?: () => void }) {
+  // Preserve workflow states: generation is a transition, not a numbered step.
+  const current = step <= 2 ? 0 : step === 3 ? 1 : 2
   return <>
-    <a href="#main-content" className="print:hidden sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-white focus:p-3">Skip to content</a>
-    <header className="print:hidden flex min-h-20 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line px-5 py-3 md:px-16">
-      <p className="text-xl font-semibold">AI Creator Brief Tool</p>
-      <p className="text-[13px] text-muted">Creator marketing / Single-product brief</p>
+    <a href="#main-content" className="skip-link print:hidden">Skip to content</a>
+    <header className="app-header print:hidden">
+      <div className="header-inner">
+        <p className="app-brand"><svg aria-hidden="true" viewBox="0 0 36 40" className="brand-mark">
+          <rect x="2" y="7" width="24" height="30" rx="4" fill="#25F4EE" />
+          <rect x="10" y="1" width="24" height="30" rx="4" fill="#FE2C55" />
+          <rect x="6" y="4" width="24" height="30" rx="4" fill="#161823" />
+          <path d="M12 13h12M12 19h12M12 25h7" stroke="white" strokeWidth="2" strokeLinecap="round" />
+        </svg>Creator Brief</p>
+        {onCreateNew ? <button type="button" className="ui-button ui-button-secondary" onClick={onCreateNew}>Create New Brief</button>
+          : <span className="header-caption">Made for creator marketing</span>}
+      </div>
     </header>
-    <nav aria-label="Brief progress" className="print:hidden bg-surface px-5 md:px-16">
-      <ol className="flex min-h-[76px] flex-wrap items-center gap-x-6 gap-y-3 py-4">
-        {steps.map((label, index) => <li key={label} aria-current={step === index ? 'step' : undefined} className="flex items-center gap-2.5 text-sm text-muted aria-[current=step]:font-semibold aria-[current=step]:text-ink">
-          <span className={'grid size-[26px] place-items-center rounded-full border border-control text-xs font-normal ' + (step === index ? 'border-action bg-action text-white' : 'bg-white')}>{index + 1}</span>
-          {label}
-          {index < steps.length - 1 && <span aria-hidden="true" className="font-normal text-muted">—</span>}
+    {step !== 0 && <nav aria-label="Brief progress" className="progress-nav print:hidden">
+      <ol className="progress-list">
+        {steps.map((label, index) => <li key={label} aria-current={current === index ? 'step' : undefined}
+          className={'progress-step ' + (index < current ? 'is-complete' : index === current ? 'is-current' : '')}>
+          <span className="step-marker" aria-hidden="true">{index < current ? '✓' : index + 1}</span>
+          <span>{label}</span>
+          {index < current && <span className="sr-only">Completed</span>}
         </li>)}
       </ol>
-    </nav>
+    </nav>}
     {children}
   </>
 }

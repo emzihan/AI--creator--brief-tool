@@ -55,7 +55,7 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
           <Field id="product-description" label="Product Description" required multiline value={product.description} onChange={update('description')} helper="Include what it is, who it is for, and what makes it useful." error={submitted && !product.description.trim() ? 'Enter a product description.' : undefined} />
           <div className="grid gap-2">
             <p id="image-label" className="text-sm leading-[17px] font-medium">Product Image (optional)</p>
-            <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border border-dashed border-control px-4 py-3">
+            <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-dashed border-control px-4 py-3">
               <input ref={fileInput} type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden aria-labelledby="image-label" onChange={async event => {
                 const file = event.currentTarget.files?.[0]
                 event.currentTarget.value = ''
@@ -121,7 +121,7 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
       </aside>
     </div>
     <dialog ref={clarification} aria-labelledby="clarification-title" aria-describedby="clarification-copy"
-      className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-sm border border-control bg-white p-6 text-ink backdrop:bg-black/35">
+      className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-[16px] border border-line bg-white p-6 text-ink backdrop:bg-black/35">
       <h2 id="clarification-title" className="text-xl font-semibold">Add more product details?</h2>
       <p id="clarification-copy" className="mt-3 text-sm text-muted">A little more detail about what it is, who it’s for, or how it’s used can help shape the brief.</p>
       <div className="mt-6 flex flex-wrap justify-end gap-3">

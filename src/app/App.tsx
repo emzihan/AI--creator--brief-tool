@@ -299,22 +299,19 @@ export default function App() {
     <Button disabled={resetting} onClick={resetDraft}>{resetting ? 'Clearing local image…' : 'Retry Reset'}</Button>
   </Page></AppShell>
 
-  return <AppShell step={steps[view.name]}>
+  return <AppShell step={steps[view.name]} onCreateNew={draft ? () => { setResetError(''); resetDialog.current?.showModal() } : undefined}>
     {regenerationError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm">{regenerationError}</p>}
     {storageError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">This brief couldn’t be saved on this device. Your changes may be lost on refresh. <button className="underline" onClick={() => setRetrySave(value => value + 1)}>Retry Save</button></p>}
     {image?.error && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">The saved product image couldn’t be opened. You can choose it again in Product Input.</p>}
-    {draft && <div className="mx-auto flex max-w-[1248px] justify-end px-5 pt-5 print:hidden">
-      <Button onClick={() => { setResetError(''); resetDialog.current?.showModal() }}>Create New Brief</Button>
-    </div>}
     <Fragment key={session}>{screen}</Fragment>
     <dialog ref={resetDialog} aria-labelledby="new-brief-title" aria-describedby="new-brief-copy"
-      className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-sm border border-control bg-white p-6 text-ink backdrop:bg-black/35">
+      className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-[16px] border border-line bg-white p-6 text-ink backdrop:bg-black/35">
       <h2 id="new-brief-title" className="text-xl font-semibold">Create a new brief?</h2>
       <p id="new-brief-copy" className="mt-3 text-sm text-muted">Your current locally saved draft, product inputs, edits, and uploaded image will be replaced. This cannot be undone.</p>
       {resetError && <p role="alert" className="mt-3 text-sm">{resetError}</p>}
       <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button autoFocus disabled={resetting} onClick={() => resetDialog.current?.close()}>Cancel</Button>
-        <Button primary disabled={resetting} onClick={resetDraft}>Replace Current Brief</Button>
+        <Button variant="destructive" disabled={resetting} onClick={resetDraft}>Replace Current Brief</Button>
       </div>
     </dialog>
   </AppShell>

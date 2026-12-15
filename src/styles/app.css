@@ -1,21 +1,91 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter Variable", Arial, sans-serif;
-  --color-ink: #222;
-  --color-muted: #686868;
-  --color-line: #dedede;
-  --color-control: #bebebe;
-  --color-surface: #fafafa;
-  --color-subtle: #f2f2f2;
-  --color-action: #333;
+  --font-sans: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --color-ink: #161823;
+  --color-action: #161823;
+  --color-muted: #6B7280;
+  --color-line: #E5E7EB;
+  --color-control: #D1D5DB;
+  --color-surface: #FFFFFF;
+  --color-subtle: #F8F9FB;
+  --color-pink: #FE2C55;
+  --color-cyan: #25F4EE;
+  --color-soft-pink: #FFE8EE;
+  --color-soft-cyan: #DDF9F7;
+  --color-danger: #C51B40;
+  --color-teal: #137B77;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
 }
 
 @layer base {
-  body { @apply bg-white font-sans text-ink; }
+  body { margin: 0; background: var(--color-subtle); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.6; }
   button, input, textarea { font: inherit; }
   button { cursor: pointer; }
-  :focus-visible { outline: 2px solid #333; outline-offset: 3px; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-teal); outline-offset: 3px; }
+  button, a, input, textarea { transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease; }
+  dialog { border-radius: var(--radius-modal); border: 1px solid var(--color-line); max-height: calc(100dvh - 40px); overflow-y: auto; box-shadow: 0 20px 60px #1618231f; }
+  dialog::backdrop { background: #16182366; }
+}
+
+@layer components {
+  .page-container { width: calc(100% - 48px); margin-inline: auto; min-width: 0; }
+  .ui-button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border: 1px solid transparent; border-radius: var(--radius-control); font-size: 14px; font-weight: 600; line-height: 20px; text-align: center; }
+  .ui-button-primary { background: var(--color-action); color: white; border-color: var(--color-action); }
+  .ui-button-primary:hover:not(:disabled) { background: #30323e; }
+  .ui-button-secondary { background: white; color: var(--color-ink); border-color: var(--color-control); }
+  .ui-button-secondary:hover:not(:disabled) { background: var(--color-subtle); border-color: var(--color-muted); }
+  .ui-button-tertiary { color: var(--color-ink); background: transparent; }
+  .ui-button-tertiary:hover:not(:disabled) { background: var(--color-soft-cyan); }
+  .ui-button-destructive { background: var(--color-danger); color: white; }
+  .ui-button-destructive:hover:not(:disabled) { background: #a71535; }
+  .ui-button:active:not(:disabled) { box-shadow: inset 0 2px 4px #0002; }
+  .ui-button:disabled { background: #ECEEF1; border-color: #E5E7EB; color: #737986; }
+  .ui-button-small { min-height: 34px; padding: 6px 12px; font-size: 13px; }
+  .ui-panel { border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
+  .ui-input { display: block; width: 100%; min-width: 0; border-radius: var(--radius-control); border: 1px solid var(--color-control); background: white; padding: 12px 14px; font-size: 15px; line-height: 22px; color: var(--color-ink); }
+  .ui-input:hover:not(:disabled) { border-color: var(--color-muted); }
+  .ui-input:focus-visible { border-color: var(--color-teal); outline-offset: 2px; }
+  .ui-input[aria-invalid=true] { border-color: var(--color-danger); background: #fffafb; }
+  .ui-input:disabled { background: #ECEEF1; color: var(--color-muted); }
+  .action-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: 100%; grid-column: 1 / -1; padding-block: 24px 8px; }
+  .action-bar-divided { border-top: 1px solid var(--color-line); }
+  .app-header { background: white; border-bottom: 1px solid var(--color-line); }
+  .header-inner { max-width: 1320px; margin-inline: auto; min-height: 80px; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .app-brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 650; letter-spacing: -.5px; }
+  .brand-mark { width: 32px; height: 36px; flex-shrink: 0; }
+  .header-caption { font-size: 13px; color: var(--color-muted); }
+  .progress-nav { border-bottom: 1px solid var(--color-line); background: white; }
+  .progress-list { display: flex; align-items: center; max-width: 760px; margin-inline: auto; padding: 24px; }
+  .progress-step { display: flex; align-items: center; gap: 10px; color: var(--color-muted); font-size: 13px; font-weight: 500; flex: 1; }
+  .progress-step:not(:last-child)::after { content: ''; flex: 1; height: 1px; background: var(--color-line); margin-inline: 8px 20px; }
+  .progress-step:last-child { flex: none; }
+  .step-marker { display: grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; background: #F0F1F4; color: var(--color-muted); font-size: 13px; }
+  .is-current { color: var(--color-ink); font-weight: 600; }
+  .is-current .step-marker { background: var(--color-action); color: white; }
+  .is-complete .step-marker { background: var(--color-soft-cyan); color: var(--color-teal); font-weight: 700; }
+  .skip-link { position: absolute; left: 16px; top: -100px; z-index: 50; background: white; padding: 12px; border-radius: 8px; }
+  .skip-link:focus { top: 12px; }
+}
+
+@media (max-width: 600px) {
+  .page-container { width: calc(100% - 32px); }
+  .header-inner { min-height: 72px; padding-inline: 16px; gap: 8px; }
+  .header-caption { display: none; }
+  .app-brand { font-size: 17px; gap: 8px; }
+  .header-inner .ui-button { padding-inline: 12px; font-size: 12px; }
+  .progress-list { padding: 20px 16px; gap: 8px; align-items: start; }
+  .progress-step { flex: 1; flex-direction: column; gap: 8px; font-size: 11px; text-align: center; line-height: 16px; }
+  .progress-step:last-child { flex: 1; }
+  .progress-step:not(:last-child)::after { display: none; }
+  .ui-panel { overflow-wrap: anywhere; }
+  .action-bar > .ui-button { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
 @page {
@@ -26,6 +96,9 @@
 @media print {
   .brief-print {
     display: block;
+    border: 0;
+    border-radius: 0;
+    background: white;
     margin: 0;
     padding: 0;
     color: #222;

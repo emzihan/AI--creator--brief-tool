@@ -1,16 +1,14 @@
 import { useId, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
-export function Button({ primary, small, className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; small?: boolean }) {
+export function Button({ primary, small, variant, className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; small?: boolean; variant?: 'secondary' | 'tertiary' | 'destructive' }) {
   return <button type={type} className={[
-    'inline-flex shrink-0 items-center justify-center rounded-sm border font-medium transition-colors disabled:opacity-50',
-    small ? 'min-h-8 px-3 text-[13px]' : 'min-h-11 px-5 text-sm',
-    primary ? 'border-action bg-action text-white hover:bg-black' : 'border-control bg-white hover:bg-subtle',
-    className,
+    'ui-button', small ? 'ui-button-small' : '',
+    variant ? 'ui-button-' + variant : primary ? 'ui-button-primary' : 'ui-button-secondary', className,
   ].join(' ')} {...props} />
 }
 
 export function Page({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <main id="main-content" className={'mx-auto w-[calc(100%-40px)] md:w-[calc(100%-96px)] ' + className}>{children}</main>
+  return <main id="main-content" className={'page-container ' + className}>{children}</main>
 }
 
 export function Heading({ eyebrow, title, children, action, compact }: { eyebrow: string; title: string; children?: ReactNode; action?: ReactNode; compact?: boolean }) {
@@ -25,15 +23,15 @@ export function Heading({ eyebrow, title, children, action, compact }: { eyebrow
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="text-[22px] leading-[27px] font-semibold text-black">{children}</h2>
+  return <h2 className="text-xl leading-7 font-semibold text-ink">{children}</h2>
 }
 
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={'border border-line bg-surface ' + className}>{children}</div>
+  return <div className={'ui-panel ' + className}>{children}</div>
 }
 
 export function Actions({ children, divided = false }: { children: ReactNode; divided?: boolean }) {
-  return <div className={'flex flex-wrap items-center justify-between gap-3 ' + (divided ? 'border-t border-line pt-7' : '')}>{children}</div>
+  return <div className={'action-bar ' + (divided ? 'action-bar-divided' : '')}>{children}</div>
 }
 
 export function Field({ id, label, value, onChange, multiline, helper, required, error, disabled, type = 'text' }: {
@@ -47,12 +45,12 @@ export function Field({ id, label, value, onChange, multiline, helper, required,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': helper || error ? fieldId + '-hint' : undefined,
   }
-  const style = 'block w-full rounded-sm border border-control bg-white px-3 py-3 text-[14px] leading-[19px] aria-invalid:border-red-700'
+  const style = 'ui-input'
   return <div className="grid gap-2">
     <label htmlFor={fieldId} className="text-sm leading-[17px] font-medium">{label}{required && ' *'}</label>
     {multiline
       ? <textarea {...props} className={style + ' min-h-[100px] resize-y'} onChange={event => onChange(event.target.value)} />
       : <input {...props} type={type} className={style + ' h-[45px]'} onChange={event => onChange(event.target.value)} />}
-    {(error || helper) && <p id={fieldId + '-hint'} role={error ? 'alert' : undefined} className={'text-xs leading-[18px] ' + (error ? 'text-red-800' : 'text-muted')}>{error ?? helper}</p>}
+    {(error || helper) && <p id={fieldId + '-hint'} role={error ? 'alert' : undefined} className={'text-xs leading-[18px] ' + (error ? 'text-danger' : 'text-muted')}>{error ?? helper}</p>}
   </div>
 }

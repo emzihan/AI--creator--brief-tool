@@ -12,7 +12,7 @@ export function EditableUnit({ label, savedTitle, savedText, busy, onSave, onReg
   const errorId = useId()
   const dirty = text !== savedText || title !== (savedTitle ?? '')
   const paired = savedTitle !== undefined
-  return <div className="grid gap-3 border border-line p-[15px]" role="group" aria-label={label}>
+  return <div className="ui-panel grid gap-4 p-6" role="group" aria-label={label}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 id={headingId} className="text-sm font-semibold">{label}</h3>
       <Button small disabled={dirty || busy} onClick={onRegenerate} aria-label={'Regenerate ' + label}>{busy ? 'Generating…' : '↻ Regenerate'}</Button>
@@ -24,7 +24,7 @@ export function EditableUnit({ label, savedTitle, savedText, busy, onSave, onReg
         <textarea aria-labelledby={headingId} disabled={busy} value={text} onChange={event => setText(event.target.value)}
           aria-invalid={validate && !text.trim() ? true : undefined}
           aria-describedby={validate && !text.trim() ? errorId : undefined}
-          className="block w-full rounded-sm border border-control bg-white px-3 py-3 text-[14px] leading-[19px] aria-invalid:border-red-700 min-h-[100px] resize-y" />
+          className="ui-input min-h-[100px] resize-y" />
         {validate && !text.trim() && <p id={errorId} role="alert" className="text-xs leading-[18px] text-red-800">Enter non-empty content.</p>}
       </div>}
     <div className="flex gap-2">

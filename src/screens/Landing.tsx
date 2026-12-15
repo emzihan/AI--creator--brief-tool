@@ -11,7 +11,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
   return <Page className="max-w-[1120px] pt-12 pb-16 lg:min-h-[924px] lg:pt-[92px]">
     <section className="border-b border-line pb-12">
       <p className="text-[13px] font-semibold tracking-[1px] text-muted">FROM PRODUCT DETAILS TO CREATOR DIRECTION</p>
-      <h1 tabIndex={-1} className="mt-5 text-[36px] leading-[1.2] font-semibold focus:outline-none lg:text-[44px]">Build a clear brief for your next TikTok.</h1>
+      <h1 tabIndex={-1} className="mt-5 text-[40px] leading-[1.2] font-semibold focus:outline-none lg:text-[52px]">Build a clear brief for your next TikTok.</h1>
       <p className="mt-5 max-w-[840px] text-lg leading-7 text-muted">Turn one product into hook options and talking points. Review the AI draft, make it yours, and see it in a consistent brief layout.</p>
       <div className="mt-[22px] flex flex-wrap items-center gap-x-5 gap-y-3">
         <Button primary onClick={onStart}>Create New Brief →</Button>

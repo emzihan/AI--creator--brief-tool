@@ -4,7 +4,7 @@ import { referenceError } from '../features/brief/validation'
 export function ReferenceCard({ reference }: { reference: VideoReference }) {
   const url = reference.url?.trim()
   const href = url && !referenceError(url) ? url : undefined
-  const classes = 'brief-print-reference rounded-sm border border-line'
+  const classes = 'brief-print-reference rounded-xl border border-line bg-white overflow-hidden'
 
   if (href) {
     const host = new URL(href).hostname.toLowerCase()
