@@ -60,6 +60,7 @@ export default function App() {
   const [retrySave, setRetrySave] = useState(0)
   const [regenerating, setRegenerating] = useState<string | null>(null)
   const [regenerationError, setRegenerationError] = useState('')
+  const [errorItemId, setErrorItemId] = useState<string | null>(null)
   const requests = useRef(createRequestCoordinator())
   const [generationError, setGenerationError] = useState('')
   const [storageError, setStorageError] = useState(false)
@@ -104,10 +105,11 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleHash)
   }, [brief])
 
+  const workflowView = view.name === 'comparison' ? 'editor' : view.name
   useEffect(() => {
     window.scrollTo(0, 0)
     document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
-  }, [view.name])
+  }, [workflowView])
 
   useEffect(() => () => requests.current.cancel(), [])
 
@@ -228,6 +230,7 @@ export default function App() {
   async function regenerate(group: ItemGroup, itemId: string) {
     if (!draft) return
     if (!sellingPoints(product.keywords).length) {
+      setErrorItemId(itemId)
       setRegenerationError('Add at least one Selling Point in Product Input before regenerating. Your saved content is still here.')
       return
     }
@@ -236,6 +239,7 @@ export default function App() {
     if (!item) return
     const operation = requests.current.begin()
     if (!operation) return
+    setErrorItemId(itemId)
     const current = 'text' in item ? { text: item.text } : { title: item.sellingPoint, text: item.talkingPoint }
     setRegenerating(itemId)
     setRegenerationError('')
@@ -279,19 +283,10 @@ export default function App() {
       screen = <GenerationFailure message={generationError} product={product} onRetry={generate} onBack={goToInput} />
       break
     case 'editor':
-      screen = draft && <ContentEditor product={product} draft={draft} onProductChange={updateProduct} onHookChange={updateHook} onPairChange={updatePair}
-        onRegenerate={regenerate} regenerating={regenerating}
-        onReferenceChange={(index, url) => updateProduct({
-          ...product, referenceUrls: product.referenceUrls.map((value, position) => position === index ? url : value),
-        })} onBack={goToInput} onPreview={() => navigate('preview')} />
-      break
     case 'comparison':
-      screen = <ItemComparison group={view.group} index={view.index} current={view.current} suggestion={view.suggestion} onKeep={goToEditor}
-        onUse={() => {
-          if (view.group === 'hooks') updateHook(view.itemId, view.suggestion.text)
-          else updatePair(view.itemId, { sellingPoint: view.suggestion.title!, talkingPoint: view.suggestion.text })
-          goToEditor()
-        }} />
+      screen = draft && <ContentEditor product={product} draft={draft} onProductChange={updateProduct} onHookChange={updateHook} onPairChange={updatePair}
+        onRegenerate={regenerate} regenerating={regenerating} regenerationError={regenerationError} errorItemId={errorItemId} imageUrl={image?.url}
+        onBack={goToInput} onPreview={() => navigate('preview')} />
       break
     case 'preview':
       screen = draft && <VisualPreview product={product} draft={draft} imageUrl={image?.url} imageUnavailable={image?.error} onEdit={goToEditor} />
@@ -326,10 +321,16 @@ export default function App() {
   </Page></AppShell>
 
   return <AppShell step={steps[view.name]} onHome={() => { invalidateRequest(); setView({ name: 'landing' }) }} onCreateNew={draft && view.name !== 'landing' ? () => { setResetError(''); resetDialog.current?.showModal() } : undefined}>
-    {regenerationError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm">{regenerationError}</p>}
     {storageError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">This brief couldn’t be saved on this device. Your changes may be lost on refresh. <button className="underline" onClick={() => setRetrySave(value => value + 1)}>Retry Save</button></p>}
     {image?.error && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">The saved product image couldn’t be opened. You can choose it again in Product Input.</p>}
     <Fragment key={session}>{screen}</Fragment>
+    {view.name === 'comparison' && <ItemComparison group={view.group} index={view.index} current={view.current} suggestion={view.suggestion} onKeep={goToEditor}
+      onUse={() => {
+        if (view.group === 'hooks') updateHook(view.itemId, view.suggestion.text)
+        else updatePair(view.itemId, { sellingPoint: view.suggestion.title!, talkingPoint: view.suggestion.text })
+        goToEditor()
+      }} />}
+
     <dialog ref={resetDialog} aria-labelledby="new-brief-title" aria-describedby="new-brief-copy"
       className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-[16px] border border-line bg-white p-6 text-ink backdrop:bg-black/35">
       <h2 id="new-brief-title" className="text-xl font-semibold">Create a new brief?</h2>

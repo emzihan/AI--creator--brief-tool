@@ -1,7 +1,7 @@
 import type { VideoReference } from '../features/brief/model'
 import { referenceError } from '../features/brief/validation'
 
-export function ReferenceCard({ reference }: { reference: VideoReference }) {
+export function ReferenceCard({ reference, videoCard = false }: { reference: VideoReference; videoCard?: boolean }) {
   const url = reference.url?.trim()
   const href = url && !referenceError(url) ? url : undefined
   const classes = 'brief-print-reference rounded-xl border border-line bg-white overflow-hidden'
@@ -9,6 +9,16 @@ export function ReferenceCard({ reference }: { reference: VideoReference }) {
   if (href) {
     const host = new URL(href).hostname.toLowerCase()
     const isTikTok = host === 'tiktok.com' || host.endsWith('.tiktok.com')
+
+    if (videoCard) return <article className={classes + ' reference-video-card'}>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="flex h-full items-center gap-4 p-5 hover:bg-subtle">
+        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-lg bg-soft-pink text-danger">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="m9 5 11 7-11 7V5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
+        </span>
+        <span className="grid min-w-0 flex-1 gap-1"><span className="text-sm font-semibold">{reference.title}</span><span className="text-xs text-muted">{isTikTok ? 'TikTok · Watch video' : 'Reference · Watch video'}</span></span>
+        <span aria-hidden="true" className="text-muted">↗</span>
+      </a>
+    </article>
 
     return <article className={classes + ' reference-link-card'}>
       <a href={href} target="_blank" rel="noopener noreferrer"

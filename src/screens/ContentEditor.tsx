@@ -1,74 +1,88 @@
 import { EditableUnit } from '../features/brief/EditableUnit'
 import { useState } from 'react'
 import { ReferenceCard } from '../components/ReferenceCard'
-import { Actions, Button, Field, Heading, Page, Panel, SectionTitle } from '../components/ui'
+import { Actions, Button, Field, Heading, Page, SectionTitle } from '../components/ui'
 import { referenceError } from '../features/brief/validation'
-import { briefFormat, creativeReferences, productDetails, type BriefDraft, type ItemGroup, type ProductInput, type SellingPointPair } from '../features/brief/model'
+import { creativeReferences, type BriefDraft, type ItemGroup, type ProductInput, type SellingPointPair } from '../features/brief/model'
 
-export function ContentEditor({ product, draft, onProductChange, onHookChange, onPairChange, onRegenerate, onReferenceChange, onBack, onPreview, regenerating }: {
-  regenerating: string | null; product: ProductInput; draft: BriefDraft; onProductChange: (product: ProductInput) => void
+export function ContentEditor({ product, draft, onProductChange, onHookChange, onPairChange, onRegenerate, onBack, onPreview, regenerating, regenerationError, errorItemId, imageUrl }: {
+  regenerating: string | null; regenerationError: string; errorItemId: string | null; imageUrl?: string
+  product: ProductInput; draft: BriefDraft; onProductChange: (product: ProductInput) => void
   onHookChange: (id: string, text: string) => void
   onPairChange: (id: string, changes: Partial<Pick<SellingPointPair, 'sellingPoint' | 'talkingPoint'>>) => void; onRegenerate: (group: ItemGroup, id: string) => void
-  onReferenceChange: (index: number, url: string) => void; onBack: () => void; onPreview: () => void
+  onBack: () => void; onPreview: () => void
 }) {
-  const references = creativeReferences(product, draft)
-  const hasLinks = references.some(reference => reference.inputIndex !== undefined)
+  const validLinks = creativeReferences(product, draft).filter(reference => reference.url && !referenceError(reference.url))
+  const references = validLinks.length ? validLinks : draft.suggestions
   const [editingLinks, setEditingLinks] = useState(() => product.referenceUrls.some(url => Boolean(referenceError(url))))
+  const [links, setLinks] = useState(product.referenceUrls)
+  const [linksSaved, setLinksSaved] = useState(false)
+  const invalidSavedLinks = product.referenceUrls.some(url => referenceError(url))
+  function editLinks() { setLinks([...product.referenceUrls]); setLinksSaved(false); setEditingLinks(true) }
   function preview() {
-    const invalid = references.find(reference => reference.url && referenceError(reference.url))
-    if (invalid) {
-      setEditingLinks(true)
-      document.getElementById('reference-' + invalid.id)?.focus()
+    if (invalidSavedLinks) {
+      editLinks()
+      requestAnimationFrame(() => document.getElementById('reference-video-' + product.referenceUrls.findIndex(url => referenceError(url)))?.focus())
     } else onPreview()
   }
-  const previewButton = <Button primary onClick={preview}>Visual Preview →</Button>
-  return <Page className="max-w-[1248px] py-10">
-    <Heading eyebrow="Content Editor" title="Make the brief your own" action={<div className="flex flex-wrap gap-3"><Button onClick={onBack}>← Back to Input</Button>{previewButton}</div>}>{product.name} · {briefFormat} · Mock generation</Heading>
-    <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(290px,1fr)] xl:grid-cols-[minmax(0,800px)_minmax(0,416px)]">
-      <div className="grid min-w-0 gap-7">
-        <section className="grid gap-3">
-          <SectionTitle>Hooks</SectionTitle>
-          <p className="text-sm text-muted">Edit any opening option or regenerate it individually.</p>
-          {draft.hooks.map((item, index) => <EditableUnit key={item.id + item.text} savedText={item.text} label={'Hook option ' + (index + 1)} busy={regenerating === item.id}
-            onSave={text => onHookChange(item.id, text)} onRegenerate={() => onRegenerate('hooks', item.id)} />)}
-        </section>
-        <section className="grid gap-3">
-          <SectionTitle>Selling Points &amp; Talking Points</SectionTitle>
-          <p className="text-sm text-muted">Give each feature a short title and explain what the creator should say or show.</p>
-          {draft.talkingPoints.map((item, index) => <EditableUnit key={item.id + item.sellingPoint + item.talkingPoint}
-            label={'Pair ' + (index + 1)} savedTitle={item.sellingPoint} savedText={item.talkingPoint} busy={regenerating === item.id}
-            onSave={(talkingPoint, sellingPoint) => onPairChange(item.id, { talkingPoint, sellingPoint })}
-            onRegenerate={() => onRegenerate('talkingPoints', item.id)} />)}
-        </section>
-        <section className="grid gap-4 border-t border-line pt-7">
-          <SectionTitle>{hasLinks ? 'Reference Videos' : 'Mock Shooting Suggestions'}</SectionTitle>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {references.map(reference => <ReferenceCard key={reference.id} reference={reference} />)}
-          </div>
-          <div><Button small onClick={() => { if (!editingLinks || !product.referenceUrls.some(url => referenceError(url))) setEditingLinks(!editingLinks) }} aria-expanded={editingLinks}>
-            {editingLinks ? 'Done Editing' : 'Edit Reference URLs'}
-          </Button></div>
-          {editingLinks && <div className="grid gap-3">
-            {product.referenceUrls.map((url, index) => <Field key={index} label={'Reference Video URL ' + String(index + 1).padStart(2, '0')}
-              id={'reference-video-' + index} type="url" value={url} onChange={value => onReferenceChange(index, value)} error={referenceError(url)} />)}
-          </div>}
-        </section>
+  return <Page className="max-w-[860px] py-10">
+    <Heading eyebrow="Content Editor" title="Make the brief your own">Review, refine and personalize your generated content.</Heading>
+    <details className="ui-panel product-summary mt-7">
+      <summary className="flex cursor-pointer items-center justify-between gap-4 p-5 sm:p-6">
+        <span className="min-w-0"><span className="block text-sm font-semibold">Product &amp; Requirements</span><span className="mt-1 block text-sm text-muted wrap-anywhere">{product.name}</span></span>
+        <span aria-hidden="true" className="summary-chevron shrink-0 text-muted">⌄</span>
+      </summary>
+      <div className="grid gap-5 border-t border-line p-5 sm:p-6">
+        <div className="flex flex-col items-start gap-5 sm:flex-row">
+          {imageUrl && <img src={imageUrl} alt={product.name} className="size-24 shrink-0 rounded-lg bg-subtle object-contain" />}
+          <div className="min-w-0"><h2 className="font-semibold wrap-anywhere">{product.name}</h2><p className="mt-2 text-sm leading-6 whitespace-pre-wrap wrap-anywhere">{product.description}</p></div>
+        </div>
+        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+          {([['Price', product.price], ['Color', product.color], ['Size', product.size], ['Colors/Sizes (legacy)', product.variants], ['Selling Points', product.keywords]] as const).filter(([, value]) => value.trim()).map(([label, value]) =>
+            <div key={label} className="min-w-0"><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 whitespace-pre-wrap wrap-anywhere">{value}</dd></div>)}
+        </dl>
+        <Field label="Must Mention" multiline value={product.mustMention} onChange={mustMention => onProductChange({ ...product, mustMention })} />
+        <Field label="Hashtags" multiline value={product.hashtags} onChange={hashtags => onProductChange({ ...product, hashtags })} />
       </div>
-      <aside className="min-w-0 lg:row-start-1 lg:col-start-2">
-        <Panel className="grid gap-6 p-[23px]">
-          <h2 className="text-lg font-semibold text-black">Product &amp; requirements</h2>
-          <p className="text-sm font-semibold wrap-anywhere">{product.name}</p>
-          <p className="text-[13px] leading-5 wrap-anywhere text-muted">{product.description}</p>
-          <hr className="border-line" />
-          <Field label="Must Mention" multiline value={product.mustMention} onChange={mustMention => onProductChange({ ...product, mustMention })} />
-          <Field label="Hashtags" multiline value={product.hashtags} onChange={hashtags => onProductChange({ ...product, hashtags })} />
-          {productDetails(product) && <p className="text-[13px] wrap-anywhere">{productDetails(product)}</p>}
-          <hr className="border-line" />
-          <p className="text-sm font-semibold">Regenerate one item, not the brief</p>
-          <p className="text-[13px] leading-5 text-muted">Compare the current wording with a new suggestion. Nothing is replaced until you choose Use New. Other content stays unchanged.</p>
-        </Panel>
-      </aside>
-      <Actions><Button onClick={onBack}>← Back to Input</Button>{previewButton}</Actions>
+    </details>
+    <div className="mt-9 grid gap-9">
+      <section className="grid gap-4" aria-label="Hooks">
+        <div className="section-accent section-accent-pink"><SectionTitle>Hooks</SectionTitle><p className="mt-1 text-sm text-muted">Three ways to start the conversation.</p></div>
+        {draft.hooks.map((item, index) => <EditableUnit key={item.id} savedText={item.text} label={'Hook option ' + (index + 1)} busy={regenerating === item.id}
+          error={errorItemId === item.id ? regenerationError : undefined}
+          onSave={text => onHookChange(item.id, text)} onRegenerate={() => onRegenerate('hooks', item.id)} />)}
+      </section>
+      <section className="grid gap-4" aria-label="Selling Points and Talking Points">
+        <div className="section-accent section-accent-cyan"><SectionTitle>Selling Points &amp; Talking Points</SectionTitle><p className="mt-1 text-sm text-muted">What to highlight, and how to bring it to life.</p></div>
+        {draft.talkingPoints.map((item, index) => <EditableUnit key={item.id}
+          label={'Pair ' + (index + 1)} savedTitle={item.sellingPoint} savedText={item.talkingPoint} busy={regenerating === item.id}
+          error={errorItemId === item.id ? regenerationError : undefined}
+          onSave={(talkingPoint, sellingPoint) => onPairChange(item.id, { talkingPoint, sellingPoint })}
+          onRegenerate={() => onRegenerate('talkingPoints', item.id)} />)}
+      </section>
+      <section className="grid gap-4" aria-label="Creative references">
+        <div className="flex flex-wrap items-center justify-between gap-3"><SectionTitle>{validLinks.length ? 'Reference Videos' : 'Mock Shooting Suggestions'}</SectionTitle>
+          {!editingLinks && <Button small variant="tertiary" id="edit-reference-links" onClick={editLinks}>Edit Links</Button>}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">{references.map(reference => <ReferenceCard videoCard key={reference.id} reference={reference} />)}</div>
+        {invalidSavedLinks && !editingLinks && <p role="alert" className="text-sm text-danger">A saved link needs attention. Edit Links to correct or remove it.</p>}
+        {editingLinks && <div role="group" aria-label="Edit reference links" className="ui-panel grid gap-4 p-5 sm:p-6">
+          {links.map((url, index) => <div key={index} className="flex items-start gap-2">
+            <div className="min-w-0 flex-1"><Field label={'Reference Video URL ' + String(index + 1).padStart(2, '0')}
+              id={'reference-video-' + index} type="url" value={url} onChange={value => setLinks(current => current.map((entry, position) => position === index ? value : entry))} error={referenceError(url)} /></div>
+            <Button small variant="tertiary" className="mt-6" aria-label={'Remove reference URL ' + (index + 1)} onClick={() => setLinks(current => current.filter((_, position) => position !== index))}>Remove</Button>
+          </div>)}
+          <div><Button small variant="tertiary" onClick={() => setLinks(current => [...current, ''])}>Add Reference URL</Button></div>
+          <div className="flex gap-3"><Button small primary onClick={() => {
+            const invalid = links.findIndex(url => referenceError(url))
+            if (invalid !== -1) { document.getElementById('reference-video-' + invalid)?.focus(); return }
+            onProductChange({ ...product, referenceUrls: [...links] }); setEditingLinks(false); setLinksSaved(true)
+            requestAnimationFrame(() => document.getElementById('edit-reference-links')?.focus({ preventScroll: true }))
+          }}>Save Links</Button><Button small onClick={() => { setLinks([...product.referenceUrls]); setEditingLinks(false); requestAnimationFrame(() => document.getElementById('edit-reference-links')?.focus({ preventScroll: true })) }}>Cancel</Button></div>
+        </div>}
+        {linksSaved && <p role="status" className="text-xs text-teal">✓ Links saved</p>}
+      </section>
     </div>
+    <Actions divided><Button onClick={onBack}>← Back to Input</Button><Button primary onClick={preview}>Preview Brief →</Button></Actions>
   </Page>
 }

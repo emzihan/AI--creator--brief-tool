@@ -284,3 +284,29 @@
   .landing-hero { grid-template-columns: minmax(0,1fr); gap: 20px; padding-block: 44px; }
   .abstract-brief { height: 350px; }
 }
+
+@layer components {
+  .section-accent { border-left: 3px solid; padding-left: 14px; }
+  .section-accent-pink { border-color: var(--color-pink); }
+  .section-accent-cyan { border-color: var(--color-cyan); }
+  .editor-unit-hook { border-left-color: #FE2C5540; }
+  .editor-unit-pair { border-left-color: #25F4EE66; }
+  .product-summary summary { list-style: none; }
+  .product-summary summary::-webkit-details-marker { display: none; }
+  .summary-chevron { transition: transform 180ms ease; }
+  .product-summary[open] .summary-chevron { transform: rotate(180deg); }
+  .comparison-modal { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+}
+
+@layer components {
+  .editor-unit-pair .point-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 12px; }
+  .editor-unit-pair .point-selling, .editor-unit-pair .point-talking { min-width: 0; padding: 12px; border-radius: 8px; }
+  .editor-unit-pair .point-selling { background: #E9FAF8; }
+  .editor-unit-pair .point-selling label { color: var(--color-teal); font-size: 12px; }
+  .editor-unit-pair .point-talking { background: white; }
+  .editor-unit-pair .point-talking label { color: var(--color-muted); font-size: 12px; }
+  .editor-unit-pair .point-split dd { margin-top: 8px; font-size: 15px; line-height: 24px; }
+}
+@media (max-width: 767px) {
+  .editor-unit-pair .point-split { grid-template-columns: minmax(0, 1fr); }
+}
