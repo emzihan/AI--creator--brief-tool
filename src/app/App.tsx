@@ -1,3 +1,4 @@
+import { entryStage, hasMeaningfulDraft, resumeStage } from '../features/brief/navigation'
 import { Button, Page } from '../components/ui'
 import { generateBrief, regenerateContent } from '../features/brief/generationClient'
 import { createRequestCoordinator } from '../features/brief/requestCoordinator'
@@ -44,7 +45,8 @@ function useImageUrl(id: string | undefined) {
 export default function App() {
   const [saved] = useState(readCurrentBrief)
   const [brief, setBrief] = useState<CurrentBrief>(saved.brief)
-  const [view, setView] = useState<View>({ name: saved.screen })
+  const [view, setView] = useState<View>(() => ({ name: entryStage(window.location.hash, saved.brief) }))
+  const lastStage = useRef(resumeStage(saved.brief, saved.screen))
   const [resetPending, setResetPending] = useState(saved.resetPending ?? false)
   const resetLock = useRef(saved.resetPending ?? false)
   const resetBusy = useRef(false)
@@ -67,8 +69,9 @@ export default function App() {
 
   useEffect(() => {
     if (restoreBlocked || resetLock.current) return
-    const screen: BriefScreen = view.name === 'comparison' ? 'editor'
+    const screen: BriefScreen = view.name === 'landing' ? lastStage.current : view.name === 'comparison' ? 'editor'
       : view.name === 'loading' || view.name === 'failure' ? 'input' : view.name
+    lastStage.current = screen
     try {
       saveCurrentBrief(brief, screen)
       setStorageError(false)
@@ -81,7 +84,27 @@ export default function App() {
   }, [brief, product.image?.id, view.name, restoreBlocked, retrySave, resetPending])
 
   useEffect(() => {
-    if (view.name === 'landing') return
+    const stage = view.name === 'landing' ? '' : view.name === 'comparison' ? 'editor'
+      : view.name === 'loading' || view.name === 'failure' ? 'input' : view.name
+    const hash = stage ? '#/' + stage : ''
+    if (window.location.hash !== hash) window.history.replaceState(null, '', window.location.pathname + window.location.search + hash)
+  }, [view.name])
+
+  useEffect(() => {
+    function handleHash() {
+      requests.current.cancel()
+      setRegenerating(null)
+      setRegenerationError('')
+      const name = entryStage(window.location.hash, brief)
+      const hash = name === 'landing' ? '' : '#/' + name
+      if (window.location.hash !== hash) window.history.replaceState(null, '', window.location.pathname + window.location.search + hash)
+      setView({ name })
+    }
+    window.addEventListener('hashchange', handleHash)
+    return () => window.removeEventListener('hashchange', handleHash)
+  }, [brief])
+
+  useEffect(() => {
     window.scrollTo(0, 0)
     document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
   }, [view.name])
@@ -142,6 +165,7 @@ export default function App() {
       resetLock.current = true
       imageRevision.current++
       setResetPending(true)
+      lastStage.current = 'input'
       setBrief(fresh)
       setView({ name: 'input' })
       setSession(value => value + 1)
@@ -239,7 +263,9 @@ export default function App() {
   let screen
   switch (view.name) {
     case 'landing':
-      screen = <Landing onStart={goToInput} />
+      screen = <Landing onStart={goToInput} onContinue={() => navigate(resumeStage(brief, lastStage.current))}
+        onNew={() => { setResetError(''); resetDialog.current?.showModal() }}
+        summary={hasMeaningfulDraft(brief) ? { name: product.name, stage: { input: 'Product Input', editor: 'Edit Content', preview: 'Preview & Export' }[lastStage.current] } : undefined} />
       break
     case 'input':
       screen = <ProductInput product={product} onChange={updateProduct}
@@ -299,7 +325,7 @@ export default function App() {
     <Button disabled={resetting} onClick={resetDraft}>{resetting ? 'Clearing local image…' : 'Retry Reset'}</Button>
   </Page></AppShell>
 
-  return <AppShell step={steps[view.name]} onCreateNew={draft ? () => { setResetError(''); resetDialog.current?.showModal() } : undefined}>
+  return <AppShell step={steps[view.name]} onHome={() => { invalidateRequest(); setView({ name: 'landing' }) }} onCreateNew={draft && view.name !== 'landing' ? () => { setResetError(''); resetDialog.current?.showModal() } : undefined}>
     {regenerationError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm">{regenerationError}</p>}
     {storageError && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">This brief couldn’t be saved on this device. Your changes may be lost on refresh. <button className="underline" onClick={() => setRetrySave(value => value + 1)}>Retry Save</button></p>}
     {image?.error && <p role="alert" className="mx-auto max-w-[1200px] px-5 py-3 text-sm text-red-800 print:hidden">The saved product image couldn’t be opened. You can choose it again in Product Input.</p>}

@@ -1,6 +1,6 @@
 import { sellingPoints } from '../../shared/aiContracts.ts'
 import { useRef, useState, type FormEvent } from 'react'
-import { Actions, Button, Field, Heading, Page, Panel, SectionTitle } from '../components/ui'
+import { Actions, Button, Field, Heading, Page, SectionTitle } from '../components/ui'
 import { isShortDescription, referenceError } from '../features/brief/validation'
 import { briefFormat, type ProductInput as Product } from '../features/brief/model'
 
@@ -45,14 +45,19 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
     else onGenerate()
   }
 
-  return <Page className="max-w-[1200px] py-10">
-    <Heading eyebrow="Product Input" title="Tell us about your product" action={onReturnToEditor && <Button onClick={onReturnToEditor}>Return to Editor →</Button>}>Required fields are marked *. Everything stays on this page.</Heading>
-    <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,352px)] xl:gap-12">
+  return <Page className="max-w-[800px] py-10">
+    <Heading eyebrow="Product Input" title="Tell us about your product" action={onReturnToEditor && <Button onClick={onReturnToEditor}>Return to Editor →</Button>}>{briefFormat} · Required fields are marked *</Heading>
+    <div className="mt-8">
       <form noValidate onSubmit={submit} className="grid gap-7">
-        <section className="grid gap-5">
-          <SectionTitle>Product Details</SectionTitle>
+        <section className="ui-panel grid gap-5 p-5 sm:p-6">
+          <SectionTitle>Product Information</SectionTitle>
           <Field id="product-name" label="Product Name" required value={product.name} onChange={update('name')} error={submitted && !product.name.trim() ? 'Enter a product name.' : undefined} />
           <Field id="product-description" label="Product Description" required multiline value={product.description} onChange={update('description')} helper="Include what it is, who it is for, and what makes it useful." error={submitted && !product.description.trim() ? 'Enter a product description.' : undefined} />
+          <div className="grid gap-4 sm:grid-cols-3">
+          {(['price', 'color', 'size'] as const).map(key => <Field key={key} id={'product-' + key}
+            label={key[0].toUpperCase() + key.slice(1) + ' (optional)'} value={product[key]} onChange={update(key)}
+            error={submitted && product[key].length > 300 ? 'Use 300 characters or fewer.' : undefined} />)}
+          </div>
           <div className="grid gap-2">
             <p id="image-label" className="text-sm leading-[17px] font-medium">Product Image (optional)</p>
             <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-dashed border-control px-4 py-3">
@@ -80,24 +85,28 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
             </div>
             {imageError && <p role="alert" className="text-xs text-red-800">{imageError} <button type="button" className="underline" onClick={() => setImageError('')}>Dismiss</button></p>}
           </div>
-          {(['price', 'color', 'size'] as const).map(key => <Field key={key} id={'product-' + key}
-            label={key[0].toUpperCase() + key.slice(1) + ' (optional)'} value={product[key]} onChange={update(key)}
-            error={submitted && product[key].length > 300 ? 'Use 300 characters or fewer.' : undefined} />)}
           {product.variants && <Field label="Colors/Sizes (legacy)" value={product.variants} onChange={update('variants')}
             helper="Your previous combined value is preserved here. You can move it into Color and Size if you wish." />}
         </section>
-        <section className="grid gap-5 border-t border-line pt-7">
-          <SectionTitle>Selling Points</SectionTitle>
-          <Field id="product-selling-points" label="Selling Points" required value={product.keywords} onChange={update('keywords')} helper="Enter at least one selling point. Separate points with commas or semicolons."
-            error={submitted && !sellingPoints(product.keywords).length ? 'Add at least one Selling Point.' : undefined} />
+        <section className="ui-panel selling-points-section grid gap-5 p-5 sm:p-6">
+          <SectionTitle>Key Selling Points</SectionTitle>
+          <p className="text-[13px] text-muted">What should the creator emphasize? Add at least one selling point.</p>
+          {product.keywords.split('\n').map((point, index, points) => <div key={index} className="flex items-start gap-3">
+            <div className="min-w-0 flex-1"><Field id={index === 0 ? 'product-selling-points' : 'selling-point-' + index}
+              label={index === 0 ? 'Selling Points' : 'Selling Point ' + (index + 1)} required={index === 0}
+              value={point} onChange={value => update('keywords')(points.map((entry, position) => position === index ? value : entry).join('\n'))}
+              helper={index === 0 ? 'Existing comma or semicolon separated points are also supported.' : undefined}
+              error={index === 0 && submitted && !sellingPoints(product.keywords).length ? 'Add at least one Selling Point.' : undefined} /></div>
+            {points.length > 1 && <Button small variant="tertiary" className="mt-6" aria-label={'Remove selling point ' + (index + 1)}
+              onClick={() => update('keywords')(points.filter((_, position) => position !== index).join('\n'))}>Remove</Button>}
+          </div>)}
+          <div><Button small onClick={() => update('keywords')(product.keywords + '\n')}>Add Selling Point</Button></div>
         </section>
-        <section className="grid gap-5 border-t border-line pt-7">
-          <SectionTitle>Brand Requirements</SectionTitle>
+        <section className="ui-panel guidelines-section grid gap-5 p-5 sm:p-6">
+          <SectionTitle>Brand &amp; Content Guidelines</SectionTitle>
           <Field label="Must Mention (optional)" value={product.mustMention} onChange={update('mustMention')} />
           <Field label="Hashtags (optional)" value={product.hashtags} onChange={update('hashtags')} />
-        </section>
-        <section className="grid gap-5 border-t border-line pt-7">
-          <SectionTitle>Reference Videos</SectionTitle>
+          <h3 className="mt-2 text-sm font-semibold">Reference TikTok URLs</h3>
           {product.referenceUrls.map((value, index) => <Field key={index} id={'input-reference-' + index}
             label={'Reference Video URL ' + (index + 1) + ' (optional)'} type="url" value={value}
             error={submitted ? referenceError(value) : undefined}
@@ -106,19 +115,7 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
         </section>
         <Actions divided><Button onClick={onBack}>← Back</Button><Button primary type="submit" disabled={savingImage}>Generate Brief →</Button></Actions>
       </form>
-      <aside>
-        <Panel className="grid gap-5 p-[23px]">
-          <h2 className="text-[17px] font-semibold text-black">Brief format</h2>
-          <p className="text-[15px] font-semibold">{briefFormat}</p>
-          <p className="text-[13px] leading-5 text-muted">These defaults are fixed. You don’t need to choose a platform or video length.</p>
-          <hr className="border-line" />
-          <p className="text-sm font-semibold">Your draft will include</p>
-          <ul className="text-sm leading-[21px] text-muted">
-            <li>3 hook options</li><li>Individual talking points</li><li>Reference videos or mock shooting suggestions</li><li>Your brand requirements</li>
-          </ul>
-          <p className="text-xs leading-[18px] text-muted">AI creates a starting point. Review all wording and product claims before using the brief.</p>
-        </Panel>
-      </aside>
+
     </div>
     <dialog ref={clarification} aria-labelledby="clarification-title" aria-describedby="clarification-copy"
       className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-[16px] border border-line bg-white p-6 text-ink backdrop:bg-black/35">

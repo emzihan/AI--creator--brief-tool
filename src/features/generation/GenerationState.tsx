@@ -1,16 +1,13 @@
+import { AbstractBrief } from '../../components/AbstractBrief'
 import { Button, Heading, Page, Panel } from '../../components/ui'
-import { briefFormat, type ProductInput } from '../brief/model'
+import { type ProductInput } from '../brief/model'
 
-export function GenerationLoading({ product, onBack }: { product: ProductInput; onBack: () => void }) {
-  return <Page className="max-w-[840px] py-16">
-    <Heading eyebrow="Generating your brief" title="Turning product details into a draft">For {product.name} · {briefFormat}</Heading>
-    <Panel className="mt-9 border-control bg-white p-5 sm:p-[31px]">
-      <h2 className="font-semibold text-black">Creating your mock draft</h2>
-      <p role="status" className="mt-4 text-sm text-muted">Waiting for the mock service to return three hooks and three selling point pairs.</p>
-    </Panel>
-    <p className="mt-9 text-sm text-muted">You’ll move to the content editor when the draft is ready. Your product inputs are kept if generation fails.</p>
-    <div className="mt-9 flex flex-wrap items-center gap-4">
-      <Button onClick={onBack}>← Back to Input</Button><p className="text-[13px] text-muted">Return to your saved inputs.</p>
+export function GenerationLoading({ onBack }: { product: ProductInput; onBack: () => void }) {
+  return <Page className="max-w-[800px] py-12">
+    <div className="generation-loading">
+      <AbstractBrief loading />
+      <h1 tabIndex={-1} role="status" className="text-center text-2xl font-semibold focus:outline-none">Creating your brief...</h1>
+      <div className="mt-7 text-center"><Button onClick={onBack}>← Back to Input</Button></div>
     </div>
   </Page>
 }

@@ -3,19 +3,23 @@ import type { ReactNode } from 'react'
 const steps = ['Product Input', 'Edit Content', 'Preview & Export'] as const
 export type Step = 0 | 1 | 2 | 3 | 4
 
-export function AppShell({ step, children, onCreateNew }: { step: Step; children: ReactNode; onCreateNew?: () => void }) {
+export function AppShell({ step, children, onCreateNew, onHome }: { step: Step; children: ReactNode; onCreateNew?: () => void; onHome?: () => void }) {
   // Preserve workflow states: generation is a transition, not a numbered step.
   const current = step <= 2 ? 0 : step === 3 ? 1 : 2
   return <>
-    <a href="#main-content" className="skip-link print:hidden">Skip to content</a>
+    <a href="#main-content" onClick={event => {
+      event.preventDefault()
+      document.querySelector<HTMLElement>('#main-content h1')?.focus()
+      document.getElementById('main-content')?.scrollIntoView()
+    }} className="skip-link print:hidden">Skip to content</a>
     <header className="app-header print:hidden">
       <div className="header-inner">
-        <p className="app-brand"><svg aria-hidden="true" viewBox="0 0 36 40" className="brand-mark">
+        <button type="button" aria-label="Creator Brief home" onClick={onHome} disabled={!onHome} className="app-brand text-left"><svg aria-hidden="true" viewBox="0 0 36 40" className="brand-mark">
           <rect x="2" y="7" width="24" height="30" rx="4" fill="#25F4EE" />
           <rect x="10" y="1" width="24" height="30" rx="4" fill="#FE2C55" />
           <rect x="6" y="4" width="24" height="30" rx="4" fill="#161823" />
           <path d="M12 13h12M12 19h12M12 25h7" stroke="white" strokeWidth="2" strokeLinecap="round" />
-        </svg>Creator Brief</p>
+        </svg>Creator Brief</button>
         {onCreateNew ? <button type="button" className="ui-button ui-button-secondary" onClick={onCreateNew}>Create New Brief</button>
           : <span className="header-caption">Made for creator marketing</span>}
       </div>
