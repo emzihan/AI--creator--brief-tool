@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { useDialogAccessibility } from '../../components/useDialogAccessibility'
 import { Button } from '../../components/ui'
 import type { ItemGroup } from './model'
 
@@ -6,6 +7,7 @@ export function ItemComparison({ group, index, current, suggestion, onKeep, onUs
   group: ItemGroup; index: number; current: { title?: string; text: string }; suggestion: { title?: string; text: string }; onKeep: () => void; onUse: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  useDialogAccessibility(dialog)
   const keep = useRef(onKeep)
   keep.current = onKeep
   const titleId = useId()
@@ -14,25 +16,14 @@ export function ItemComparison({ group, index, current, suggestion, onKeep, onUs
     const element = dialog.current!
     const triggerLabel = 'Regenerate ' + (group === 'hooks' ? 'Hook option ' : 'Pair ') + (index + 1)
     const focused = document.querySelector<HTMLElement>('[aria-label="' + triggerLabel + '"]') ?? document.activeElement as HTMLElement | null
-    const scroll = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     element.showModal()
     return () => {
       element.close()
-      document.body.style.overflow = scroll
       if (focused?.isConnected) focused.focus({ preventScroll: true })
     }
   }, [])
   const label = (group === 'hooks' ? 'Hook option ' : 'Selling point pair ') + (index + 1)
-  return <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId} className="comparison-modal m-auto w-[calc(100%-32px)] max-w-[800px] border border-line bg-white p-5 text-ink sm:p-7"
-    onKeyDown={event => {
-      if (event.key !== 'Tab') return
-      const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length)
-      const first = controls[0]
-      const last = controls[controls.length - 1]
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
-    }}
+  return <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId} className="app-modal comparison-modal m-auto w-[calc(100%-32px)] max-w-[800px] border border-line bg-white p-6 text-ink sm:p-7"
     onCancel={event => { event.preventDefault(); keep.current() }}
     onClick={event => {
       if (event.target !== event.currentTarget) return

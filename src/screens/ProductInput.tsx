@@ -1,3 +1,4 @@
+import { useDialogAccessibility } from '../components/useDialogAccessibility'
 import { sellingPoints } from '../../shared/aiContracts.ts'
 import { useRef, useState, type FormEvent } from 'react'
 import { Actions, Button, Field, Heading, Page, SectionTitle } from '../components/ui'
@@ -11,6 +12,7 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
   const [imageError, setImageError] = useState('')
   const [savingImage, setSavingImage] = useState(false)
   const clarification = useRef<HTMLDialogElement>(null)
+  useDialogAccessibility(clarification)
   const fileInput = useRef<HTMLInputElement>(null)
   const update = (key: keyof Omit<Product, 'image' | 'referenceUrls'>) => (value: string) => onChange({ ...product, [key]: value })
 
@@ -118,8 +120,8 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
 
     </div>
     <dialog ref={clarification} aria-labelledby="clarification-title" aria-describedby="clarification-copy"
-      className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-[16px] border border-line bg-white p-6 text-ink backdrop:bg-black/35">
-      <h2 id="clarification-title" className="text-xl font-semibold">Add more product details?</h2>
+      className="app-modal m-auto w-[calc(100%-32px)] max-w-[500px] border border-line bg-white p-6 text-ink sm:p-7">
+      <h2 id="clarification-title" className="text-2xl font-semibold">Add more product details?</h2>
       <p id="clarification-copy" className="mt-3 text-sm text-muted">A little more detail about what it is, who it’s for, or how it’s used can help shape the brief.</p>
       <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button autoFocus onClick={() => {

@@ -1,0 +1,57 @@
+import { useEffect, useRef, useState } from 'react'
+import { getDocument, GlobalWorkerOptions, type RenderTask } from 'pdfjs-dist'
+import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import type { PdfArtifact } from '../features/pdf/usePdfArtifact'
+
+GlobalWorkerOptions.workerSrc = workerUrl
+
+type Link = { href: string; left: number; top: number; width: number; height: number }
+export function PdfViewer({ artifact, zoom, name, onReady, onError }: {
+  artifact: PdfArtifact; zoom: number; name: string; onReady: (url: string) => void; onError: (url: string, message: string) => void
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [links, setLinks] = useState<Link[]>([])
+  const [rendered, setRendered] = useState(false)
+  useEffect(() => {
+    let active = true
+    setLinks([]); setRendered(false)
+    // PDF.js transfers its input buffer to the worker. Keep the export bytes intact.
+    const task = getDocument({ data: artifact.bytes.slice() })
+    let render: RenderTask | undefined
+    void task.promise.then(async pdf => {
+      if (!active) return
+      if (pdf.numPages !== 1) throw new Error('The brief must contain exactly one A4 page.')
+      const page = await pdf.getPage(1)
+      if (!active) return
+      const viewport = page.getViewport({ scale: 1 })
+      const ratio = viewport.width / viewport.height
+      if (Math.abs(ratio - 210 / 297) > .001) throw new Error('The PDF page dimensions are invalid.')
+      const element = canvas.current!
+      const display = page.getViewport({ scale: 2 })
+      element.width = Math.ceil(display.width); element.height = Math.ceil(display.height)
+      render = page.render({ canvas: element, viewport: display })
+      await render.promise
+      const annotations = await page.getAnnotations({ intent: 'display' })
+      if (!active) return
+      setLinks(annotations.flatMap(annotation => {
+        if (annotation.subtype !== 'Link' || !annotation.url || !Array.isArray(annotation.rect)) return []
+        let url: URL
+        try { url = new URL(annotation.url) } catch { return [] }
+        if (!['https:', 'http:'].includes(url.protocol)) return []
+        const [x1, y1] = viewport.convertToViewportPoint(annotation.rect[0], annotation.rect[1])
+        const [x2, y2] = viewport.convertToViewportPoint(annotation.rect[2], annotation.rect[3])
+        return [{ href: url.href, left: Math.min(x1, x2) / viewport.width * 100,
+          top: Math.min(y1, y2) / viewport.height * 100, width: Math.abs(x2 - x1) / viewport.width * 100,
+          height: Math.abs(y2 - y1) / viewport.height * 100 }]
+      }))
+      setRendered(true); onReady(artifact.url)
+    }).catch(() => { if (active) onError(artifact.url, 'The PDF viewer couldn’t display this brief. Please retry.') })
+    return () => { active = false; render?.cancel(); void task.destroy().catch(() => {}) }
+  }, [artifact, onReady, onError])
+  return <div className="pdf-paper" data-pdf-url={artifact.url} data-rendered={rendered} style={{ width: zoom === 1 ? 'min(100%, 720px)' : 720 * zoom + 'px', aspectRatio: artifact.width / artifact.height }}>
+    <canvas ref={canvas} role="img" aria-label={'Creator brief PDF for ' + name + '. Page 1 of ' + artifact.pageCount} className="block w-full" />
+    {rendered && <div className="pdf-links" aria-label="PDF reference links">{links.map((link, index) => <a key={index} href={link.href} target="_blank" rel="noopener noreferrer"
+      aria-label={'Open reference video ' + String(index + 1).padStart(2, '0') + ' in a new tab'}
+      style={{ position: 'absolute', left: link.left + '%', top: link.top + '%', width: link.width + '%', height: link.height + '%' }} />)}</div>}
+  </div>
+}

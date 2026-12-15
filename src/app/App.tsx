@@ -1,3 +1,4 @@
+import { useDialogAccessibility } from '../components/useDialogAccessibility'
 import { entryStage, hasMeaningfulDraft, resumeStage } from '../features/brief/navigation'
 import { Button, Page } from '../components/ui'
 import { generateBrief, regenerateContent } from '../features/brief/generationClient'
@@ -53,6 +54,7 @@ export default function App() {
   const [resetting, setResetting] = useState(false)
   const [resetError, setResetError] = useState('')
   const resetDialog = useRef<HTMLDialogElement>(null)
+  useDialogAccessibility(resetDialog)
   const imageWrites = useRef(new Set<Promise<void>>())
   const imageRevision = useRef(0)
   const [session, setSession] = useState(0)
@@ -332,8 +334,8 @@ export default function App() {
       }} />}
 
     <dialog ref={resetDialog} aria-labelledby="new-brief-title" aria-describedby="new-brief-copy"
-      className="m-auto w-[calc(100%-40px)] max-w-[500px] rounded-[16px] border border-line bg-white p-6 text-ink backdrop:bg-black/35">
-      <h2 id="new-brief-title" className="text-xl font-semibold">Create a new brief?</h2>
+      className="app-modal m-auto w-[calc(100%-32px)] max-w-[500px] border border-line bg-white p-6 text-ink sm:p-7">
+      <h2 id="new-brief-title" className="text-2xl font-semibold">Create a new brief?</h2>
       <p id="new-brief-copy" className="mt-3 text-sm text-muted">Your current locally saved draft, product inputs, edits, and uploaded image will be replaced. This cannot be undone.</p>
       {resetError && <p role="alert" className="mt-3 text-sm">{resetError}</p>}
       <div className="mt-6 flex flex-wrap justify-end gap-3">

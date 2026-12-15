@@ -1,106 +1,71 @@
-import { useState } from 'react'
-import { ReferenceCard } from '../components/ReferenceCard'
-import { Actions, Button, Heading, Page, SectionTitle } from '../components/ui'
-import { briefFormat, creativeReferences, productDetails, type BriefDraft, type DraftItem, type ProductInput } from '../features/brief/model'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Toast } from '../components/Toast'
+import { Actions, Button, Heading, Page } from '../components/ui'
+import type { BriefDraft, ProductInput } from '../features/brief/model'
+import { usePdfArtifact } from '../features/pdf/usePdfArtifact'
 
-function BriefList({ title, hint, items }: { title: string; hint: string; items: DraftItem[] }) {
-  return <section className="brief-print-list grid gap-4">
-    <h2 className="text-xl font-semibold">{title}</h2>
-    <p className="text-[13px] text-muted">{hint}</p>
-    <ol className="grid gap-4">
-      {items.map((item, index) => <li key={item.id} className="flex items-start gap-4">
-        <span aria-hidden="true" className="shrink-0 whitespace-nowrap text-sm text-muted">{String(index + 1).padStart(2, '0')}</span>
-        <p className="min-w-0 text-[15px] leading-[23px] whitespace-pre-wrap wrap-anywhere">{item.text}</p>
-      </li>)}
-    </ol>
-  </section>
-}
+const PdfViewer = lazy(() => import('../components/PdfViewer').then(module => ({ default: module.PdfViewer })))
 
 export function VisualPreview({ product, draft, imageUrl, imageUnavailable, onEdit }: { product: ProductInput; draft: BriefDraft; imageUrl?: string; imageUnavailable?: boolean; onEdit: () => void }) {
+  const { artifact, error, retry } = usePdfArtifact(product, draft, imageUrl, imageUnavailable)
+  const [readyUrl, setReadyUrl] = useState('')
+  const [viewerError, setViewerError] = useState<{ url: string; message: string }>()
+  const [downloadError, setDownloadError] = useState('')
   const [exporting, setExporting] = useState(false)
-  const [exportMessage, setExportMessage] = useState('')
+  const exportLock = useRef(false)
+  const [toast, setToast] = useState(false)
+  const [zoom, setZoom] = useState(1)
+  const onReady = useCallback((url: string) => setReadyUrl(url), [])
+  const onViewerError = useCallback((url: string, message: string) => setViewerError({ url, message }), [])
+  const dismissToast = useCallback(() => setToast(false), [])
+  const failure = error || (viewerError?.url === artifact?.url ? viewerError?.message : undefined)
+  const ready = Boolean(artifact && artifact.url === readyUrl && !failure)
+  const currentArtifact = useRef<typeof artifact>(undefined)
+  currentArtifact.current = ready ? artifact : undefined
+  useEffect(() => () => { currentArtifact.current = undefined }, [])
+  function retryPreview() { setViewerError(undefined); setDownloadError(''); setReadyUrl(''); retry() }
   async function downloadBrief() {
-    setExportMessage('')
-    setExporting(true)
+    if (!artifact || !ready || exportLock.current) return
+    exportLock.current = true; setExporting(true); setToast(false); setDownloadError('')
     try {
-      const { exportBrief } = await import('../features/pdf/exportBrief')
-      await exportBrief(product, draft, imageUrl)
-    } catch (error) {
-      setExportMessage(error instanceof Error && error.name === 'BriefOverflowError'
-        ? error.message : 'The PDF couldn’t be exported. Please try again.')
-    } finally {
-      setExporting(false)
-    }
+      const { initiatePdfDownload } = await import('../features/pdf/exportBrief')
+      if (currentArtifact.current?.url !== artifact.url) return
+      initiatePdfDownload(artifact.url, artifact.fileName)
+      setToast(true)
+    } catch { setDownloadError('The download couldn’t be initiated. Please try again.') }
+    finally { exportLock.current = false; setExporting(false) }
   }
-  const references = creativeReferences(product, draft)
-  const hasLinks = references.some(reference => reference.inputIndex !== undefined)
-  const editButton = <Button onClick={onEdit}>← Back to Edit</Button>
-  const previewActions = <div className="flex flex-wrap gap-3">
-    {editButton}
-    <Button primary disabled={exporting || Boolean(product.image && !imageUrl && !imageUnavailable)} onClick={downloadBrief}>{exporting ? 'Preparing PDF…' : 'Export PDF'}</Button>
-  </div>
-  return <Page className="max-w-[1200px] py-10 print:w-full print:max-w-none print:py-0">
-    <div className="print:hidden">
-      <Heading eyebrow="Visual Preview" title="Your creator brief" action={previewActions}>Read-only preview · Standardized layout · No layout customization</Heading>
+  return <Page className="max-w-[1200px] py-10">
+    <Heading eyebrow="Preview & Export" title="Your creator brief.">Review your final brief before sharing it with creators.</Heading>
+    <section className="pdf-workspace mt-7" aria-label="PDF preview workspace" aria-busy={!ready && !failure}>
+      <div className="pdf-toolbar">
+        <p className="text-xs font-medium text-muted">A4 · PDF{ready && artifact ? ' · Page 1 of ' + artifact.pageCount : ''}</p>
+        <label className="flex items-center gap-2 text-xs text-muted">Zoom
+          <select className="rounded-lg border border-line bg-white px-2 py-2 text-ink" value={zoom} onChange={event => setZoom(Number(event.target.value))}>
+            <option value={1}>Fit width</option><option value={1.5}>150%</option><option value={2}>200%</option>
+          </select>
+        </label>
+      </div>
+      {failure ? <div className="mx-auto grid max-w-[560px] gap-4 px-5 py-12">
+        <p role="alert" className="text-sm text-danger">{failure}</p>
+        <div><Button onClick={retryPreview}>Retry</Button></div>
+      </div> : <>
+        {!ready && <p role="status" className="p-8 text-center text-sm text-muted">Preparing your preview...</p>}
+        <div className="pdf-scroll" tabIndex={0} role="region" aria-label="A4 PDF document. Use Zoom to enlarge and scroll to read.">
+          {artifact && <Suspense fallback={null}><PdfViewer artifact={artifact} zoom={zoom} name={product.name} onReady={onReady} onError={onViewerError} /></Suspense>}
+        </div>
+      </>}
+    </section>
+    <div className="sr-only" role="document" aria-label="Creator brief text alternative">
+      <h2>{product.name}</h2><p>{product.description}</p>
+      {[product.price, product.color, product.size, product.variants].filter(Boolean).map((value, index) => <p key={index}>{value}</p>)}
+      <h3>Hooks</h3>{draft.hooks.map(item => <p key={item.id}>{item.text}</p>)}
+      <h3>Selling Points and Talking Points</h3>{draft.talkingPoints.map(item => <div key={item.id}><h4>{item.sellingPoint}</h4><p>{item.talkingPoint}</p></div>)}
+      {!product.referenceUrls.some(url => url.trim()) && draft.suggestions.map(item => <p key={item.id}>{item.title}: {item.description}</p>)}
+      <h3>Brand Requirements</h3><p>{product.mustMention}</p><p>{product.hashtags}</p>
     </div>
-    {exportMessage && <p role="alert" className="mt-5 border border-control bg-surface p-4 text-sm">{exportMessage}</p>}
-    <article className="brief-print ui-panel mt-7 grid gap-7 p-5 md:p-10">
-      <div className="brief-print-header flex flex-wrap items-center justify-between gap-2 text-muted">
-        <p className="text-xs font-semibold tracking-[1px]">CREATOR BRIEF</p>
-        <p className="text-sm">{briefFormat}</p>
-      </div>
-      <section className="brief-print-product flex flex-col items-start gap-8 pb-8 md:flex-row md:items-center">
-        <div className={'brief-print-image grid h-[320px] w-[240px] max-w-full shrink-0 place-items-center bg-subtle' + (imageUrl ? ' has-image' : ' print:hidden')}>
-          {imageUrl
-            ? <img src={imageUrl} alt={product.name} className="h-full w-full object-contain" />
-            : <div className="grid size-full content-center gap-1 border border-dashed border-control px-4 text-center text-muted">
-              <span aria-hidden="true" className="mb-1 text-2xl">▧</span>
-              <p className="text-sm">Product image not provided</p>
-              <p className="text-xs">Image placeholder</p>
-            </div>}
-        </div>
-        <div className="brief-print-product-copy grid min-w-0 gap-3">
-          <h2 className="text-[28px] leading-tight font-semibold wrap-anywhere text-black">{product.name}</h2>
-          <p className="text-sm leading-[21px] whitespace-pre-wrap wrap-anywhere text-muted">{product.description}</p>
-          {productDetails(product) && <p className="text-[13px] wrap-anywhere text-muted">{productDetails(product)}</p>}
-        </div>
-      </section>
-      <div className="brief-print-copy grid items-start gap-6 border-t border-line pt-6 pb-3 md:grid-cols-2">
-        <BriefList title="Hook Ideas" hint="Choose one of these opening hooks." items={draft.hooks} />
-        <section className="grid gap-4">
-          <h2 className="text-xl font-semibold">Selling Points &amp; Talking Points</h2>
-          <ol className="grid gap-4">
-            {draft.talkingPoints.map((pair, index) => <li key={pair.id} className="flex gap-4">
-              <span aria-hidden="true" className="shrink-0 whitespace-nowrap text-sm text-muted">{String(index + 1).padStart(2, '0')}</span>
-              <div className="min-w-0">
-                <h3 className="font-semibold wrap-anywhere">{pair.sellingPoint}</h3>
-                <p className="mt-1 text-sm whitespace-pre-wrap wrap-anywhere">{pair.talkingPoint}</p>
-              </div>
-            </li>)}
-          </ol>
-        </section>
-      </div>
-      <section className="brief-print-references grid gap-4 pb-6">
-        <SectionTitle>{hasLinks ? 'Reference Videos' : 'Mock Shooting Suggestions'}</SectionTitle>
-        <p className="text-xs leading-[18px] text-muted">{hasLinks ? 'Video links supplied with this brief.' : 'Sample shot ideas for this product.'}</p>
-        <div className="brief-print-reference-grid grid gap-4 md:grid-cols-2">
-          {references.map(reference => <ReferenceCard key={reference.id} reference={reference} />)}
-        </div>
-      </section>
-      {(product.mustMention || product.hashtags) && <section className="brief-print-brand grid gap-5 pb-3">
-        <h2 className="text-lg font-semibold">Brand Requirements</h2>
-        <dl className="grid gap-5 text-sm">
-          {product.mustMention && <div className="grid gap-2">
-            <dt className="font-semibold">Must Mention</dt>
-            <dd className="whitespace-pre-wrap wrap-anywhere">{product.mustMention}</dd>
-          </div>}
-          {product.hashtags && <div className={'grid gap-2 ' + (product.mustMention ? 'border-t border-line pt-5' : '')}>
-            <dt className="font-semibold">Hashtags</dt>
-            <dd className="whitespace-pre-wrap wrap-anywhere">{product.hashtags}</dd>
-          </div>}
-        </dl>
-      </section>}
-    </article>
-    <div className="mt-7 print:hidden"><Actions>{editButton}<Button primary disabled={exporting || Boolean(product.image && !imageUrl && !imageUnavailable)} onClick={downloadBrief}>{exporting ? 'Preparing PDF…' : 'Export PDF'}</Button></Actions></div>
+    {downloadError && <p role="alert" className="mt-4 text-sm text-danger">{downloadError}</p>}
+    <Actions><Button onClick={onEdit}>← Back to Editor</Button><Button primary disabled={!ready || exporting} onClick={downloadBrief}>{exporting ? 'Starting download…' : 'Export PDF'}</Button></Actions>
+    {toast && <Toast title="PDF ready" message="Your download has been initiated." onDismiss={dismissToast} />}
   </Page>
 }

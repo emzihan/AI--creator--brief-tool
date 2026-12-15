@@ -105,8 +105,9 @@ test('Mock API workflow preserves editing, comparison, persistence and preview; 
     await field('Hook option 1').fill('Must stay temporary')
     await button('Preview Brief →').click()
     assert.equal(await page.getByText('Must stay temporary', { exact: true }).count(), 0)
-    await page.getByText(accepted.draft.hooks[0].text, { exact: true }).waitFor()
-    await button('← Back to Edit').click()
+    await page.locator('.pdf-paper[data-rendered=true]').waitFor()
+    assert.ok((await page.getByRole('document', { name: 'Creator brief text alternative' }).textContent())!.includes(accepted.draft.hooks[0].text))
+    await button('← Back to Editor').click()
     // A malformed successful response must not replace saved content.
     await page.route('**/api/regenerate', route => route.fulfill({
       contentType: 'application/json', body: JSON.stringify({ mode: 'mock', replacement: {} }),
@@ -238,8 +239,6 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     assert.equal(await contentValue(page, 'Hook option 1'), 'My saved running shoe hook')
     assert.equal(generations, 1)
     assert.deepEqual(JSON.parse(await snapshot()).brief, committed)
-    await button('Preview Brief →').click()
-    await page.getByRole('img', { name: 'Everyday Running Shoes', exact: true }).evaluate(image => (image as HTMLImageElement).decode())
     await page.evaluate(() => {
       const painted: string[] = []
       Object.assign(window, { painted })
@@ -250,6 +249,8 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
         else original.call(this, text, x, y, maxWidth)
       }
     })
+    await button('Preview Brief →').click()
+
     const downloading = page.waitForEvent('download')
     await button('Export PDF').click()
     const download = await downloading
@@ -262,7 +263,7 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     assert.match(painted, /Price: ¥399/)
     assert.match(painted, /Color: 深蓝/)
     assert.match(painted, /Size: EU 39/)
-    await button('← Back to Edit').click()
+    await button('← Back to Editor').click()
     assert.equal(await contentValue(page, 'Hook option 1'), 'My saved running shoe hook')
     // Emulate a saved V2 draft whose combined field cannot be safely split.
     await page.evaluate(() => {
@@ -365,7 +366,6 @@ test('PDF Product Description, Color and Size occupy separate optional rows and 
       await field('Color (optional)').fill(entry.color)
       await field('Size (optional)').fill(entry.size)
       await button('Generate Brief →').click()
-      await button('Preview Brief →').click()
       await page.evaluate(() => {
         const rows: { text: string; y: number }[] = []
         Object.assign(window, { pdfRows: rows })
@@ -376,6 +376,8 @@ test('PDF Product Description, Color and Size occupy separate optional rows and 
           else original.call(this, text, x, y, maxWidth)
         }
       })
+      await button('Preview Brief →').click()
+
       const downloading = page.waitForEvent('download')
       await button('Export PDF').click()
       const download = await downloading
@@ -399,7 +401,7 @@ test('PDF Product Description, Color and Size occupy separate optional rows and 
         await mkdir(process.env.PDF_QA_DIR, { recursive: true })
         await download.saveAs(join(process.env.PDF_QA_DIR, entry.name + '.pdf'))
       }
-      await button('← Back to Edit').click()
+      await button('← Back to Editor').click()
       await button('← Back to Input').click()
     }
     await button('Return to Editor →').click()
@@ -409,8 +411,8 @@ test('PDF Product Description, Color and Size occupy separate optional rows and 
     await button('Preview Brief →').click()
     let downloads = 0
     page.on('download', () => downloads++)
-    await button('Export PDF').click()
     await page.getByRole('alert').filter({ hasText: 'too long to fit on one A4 page' }).waitFor()
+    assert.equal(await button('Export PDF').isDisabled(), true)
     assert.equal(downloads, 0)
   } finally {
     await browser?.close()
@@ -456,8 +458,9 @@ test('a blank saved image ID shows recoverable storage error after refresh inste
     brief.product.image = { id: 'repaired-image-id', name: 'product.png', type: 'image/png' }
     await page.evaluate(value => localStorage.setItem('creator-brief.current', JSON.stringify({ brief: value, screen: 'preview' })), brief)
     await page.getByRole('button', { name: 'Retry Restore', exact: true }).click()
-    await page.getByRole('heading', { name: 'Your creator brief', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Your creator brief.', exact: true }).waitFor()
     await page.getByRole('alert').filter({ hasText: 'saved product image couldn’t be opened' }).waitFor()
+    await page.locator('.pdf-paper[data-rendered=true]').waitFor()
     assert.equal(await page.getByRole('button', { name: 'Export PDF', exact: true }).first().isEnabled(), true)
   } finally {
     await browser?.close()
@@ -527,9 +530,9 @@ test('Sprint 2 landing-first routes preserve drafts and images, safely resume, r
     await page.getByRole('heading', { name: 'Make the brief your own' }).waitFor()
     const saved = await snapshot()
     await button('Preview Brief →').click()
-    await page.locator('.brief-print-image img').waitFor()
+    await page.locator('.pdf-paper[data-rendered=true]').waitFor()
     await page.reload()
-    await page.getByRole('heading', { name: 'Your creator brief', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Your creator brief.', exact: true }).waitFor()
     assert.ok(page.url().endsWith('#/preview'))
     const previousCalls = calls
     await page.goto(url)
@@ -539,15 +542,15 @@ test('Sprint 2 landing-first routes preserve drafts and images, safely resume, r
     assert.deepEqual(await snapshot(), saved)
     await page.reload()
     await button('Continue Draft').click()
-    await page.locator('.brief-print-image img').waitFor()
-    await page.waitForFunction(() => (document.querySelector('.brief-print-image img') as HTMLImageElement)?.naturalWidth === 1)
+    await page.locator('.pdf-paper[data-rendered=true]').waitFor()
+    assert.ok((await snapshot()).product.image)
     assert.equal(calls, previousCalls)
     await button('Creator Brief home').click()
     await button('Create New Brief').click()
     await button('Cancel').click()
     assert.deepEqual(await snapshot(), saved)
     await button('Continue Draft').click()
-    await button('← Back to Edit').click()
+    await button('← Back to Editor').click()
     await button('← Back to Input').click()
     assert.equal(await field('Product Name *').inputValue(), product.name)
     await page.reload()
@@ -782,8 +785,6 @@ test('Sprint 3 read-first editor, local editing, comparison dismissal and explic
     // Export and preview must never read temporary editor text.
     await editUnit(page, 'Hook option 1')
     await field('Hook option 1').fill('UNSAVED_MUST_NOT_EXPORT')
-    await button('Preview Brief →').click()
-    assert.equal(await page.getByText('UNSAVED_MUST_NOT_EXPORT', { exact: true }).count(), 0)
     await page.evaluate(() => {
       const painted: string[] = []
       Object.assign(window, { painted })
@@ -794,6 +795,9 @@ test('Sprint 3 read-first editor, local editing, comparison dismissal and explic
         else original.call(this, text, x, y, maxWidth)
       }
     })
+    await button('Preview Brief →').click()
+    assert.equal(await page.getByText('UNSAVED_MUST_NOT_EXPORT', { exact: true }).count(), 0)
+
     const download = page.waitForEvent('download')
     await button('Export PDF').click()
     await download

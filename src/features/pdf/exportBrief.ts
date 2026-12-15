@@ -180,7 +180,7 @@ function layout(ctx: CanvasRenderingContext2D, product: ProductInput, draft: Bri
     hooksWidth, pointsWidth, hooks, pairs, hookHeights, pairHeights, scriptHeight, refWidth, referenceCards, referenceRows, referencesHeight, brandRuns, brandHeight, referenceColumns }
 }
 
-export async function exportBrief(product: ProductInput, draft: BriefDraft, imageUrl?: string) {
+export async function generateBriefPdf(product: ProductInput, draft: BriefDraft, imageUrl?: string) {
   const [image, logo] = await Promise.all([
     loadImage(imageUrl),
     loadImage(import.meta.env.BASE_URL + 'tiktok-logo.png'),
@@ -358,10 +358,18 @@ export async function exportBrief(product: ProductInput, draft: BriefDraft, imag
     page.node.Annots()?.push(pdf.context.register(annotation))
   })
   const bytes = await pdf.save()
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }))
+  return {
+    bytes: new Uint8Array(bytes),
+    blob: new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
+    fileName: (product.name.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '-').slice(0, 90) || 'Product') + ' - Creator Brief.pdf',
+    pageCount: pdf.getPageCount(), width: PAGE_WIDTH, height: PAGE_HEIGHT,
+  }
+}
+
+export function initiatePdfDownload(url: string, fileName: string) {
   const download = document.createElement('a')
   download.href = url
-  download.download = (product.name.trim().replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '-').slice(0, 90) || 'Product') + ' - Creator Brief.pdf'
-  download.click()
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+  download.download = fileName
+  document.body.append(download)
+  try { download.click() } finally { download.remove() }
 }

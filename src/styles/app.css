@@ -310,3 +310,24 @@
 @media (max-width: 767px) {
   .editor-unit-pair .point-split { grid-template-columns: minmax(0, 1fr); }
 }
+
+@layer components {
+  .pdf-workspace { border: 1px solid var(--color-line); border-radius: 12px; background: #EEF0F4; overflow: hidden; }
+  .pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--color-line); padding: 12px 20px; }
+  .pdf-scroll { overflow: auto; padding: 28px; }
+  .pdf-paper { position: relative; margin-inline: auto; flex-shrink: 0; background: white; box-shadow: 0 3px 20px #16182312; }
+  .pdf-links { position: absolute; inset: 0; pointer-events: none; }
+  .pdf-links a { pointer-events: auto; border-radius: 4px; }
+  .pdf-links a:hover { background: #25F4EE1a; }
+  .app-toast { position: fixed; top: 96px; right: 24px; z-index: 60; display: flex; align-items: start; gap: 16px; width: min(360px, calc(100% - 32px)); padding: 18px; border: 1px solid var(--color-line); border-left: 3px solid var(--color-teal); border-radius: 12px; background: white; box-shadow: 0 6px 24px #16182312; }
+}
+@media (max-width: 600px) {
+  .pdf-scroll { padding: 16px; }
+  .pdf-toolbar { padding-inline: 16px; }
+  .app-toast { right: 16px; top: 88px; }
+}
+
+@layer components {
+  .app-modal { border-radius: var(--radius-modal); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+  .app-modal::backdrop { background: #16182366; }
+}
