@@ -30,7 +30,9 @@ export function parseBriefSnapshot(raw: string | null): RestoreResult {
     const image = record(product) ? product.image : undefined
     const version = brief.version
     const validProduct = record(product)
-      && ['name', 'description', 'variants', 'mustMention', 'hashtags'].every(key => typeof product[key] === 'string')
+      && ['name', 'description', 'variants', 'hashtags'].every(key => typeof product[key] === 'string')
+      && (product.mustMention === undefined || typeof product.mustMention === 'string')
+      && (product.brandName === undefined || typeof product.brandName === 'string')
       && (typeof product.keywords === 'string' || product.keywords === undefined)
       && ['price', 'color', 'size'].every(key => typeof product[key] === 'string' || (version !== 3 && product[key] === undefined))
       && strings(product.referenceUrls)
@@ -53,6 +55,7 @@ export function parseBriefSnapshot(raw: string | null): RestoreResult {
     }
     // Missing legacy input remains empty; generated titles are never promoted to user requirements.
     if (record(product) && product.keywords === undefined) product.keywords = ''
+    if (record(product) && product.brandName === undefined) product.brandName = ''
     const screen = saved.screen
     return {
       brief: brief as unknown as CurrentBrief,

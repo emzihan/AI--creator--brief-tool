@@ -58,7 +58,7 @@ test('coordinator blocks duplicate submission and late results, including after 
 })
 test('source includes all generation context but ignores local application-only fields', () => {
   const base = generationSource(product)
-  for (const key of ['name', 'description', 'keywords', 'variants', 'mustMention', 'price', 'color', 'size'] as const) {
+  for (const key of ['name', 'description', 'keywords', 'variants', 'price', 'color', 'size'] as const) {
     assert.notEqual(generationSource({ ...product, [key]: product[key] + ' changed' }), base)
   }
   assert.equal(generationSource({ ...product, hashtags: '#local' } as typeof product), base)

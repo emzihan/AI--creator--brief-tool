@@ -14,10 +14,10 @@ export function GenerationLoading({ onBack }: { product: ProductInput; onBack: (
 
 export function GenerationFailure({ product, onRetry, onBack, message }: { message: string; product: ProductInput; onRetry: () => void; onBack: () => void }) {
   const fields = [
-    ['Product Name', product.name], ['Product Description', product.description],
+    ['Brand Name', product.brandName], ['Product Name', product.name], ['Product Description', product.description],
     ['Product Image', product.image?.name ?? 'No image selected'], ['Selling Point Keywords', product.keywords],
     ['Reference Video URLs', product.referenceUrls.filter(url => url.trim()).join('\n')],
-    ['Must Mention', product.mustMention], ['Hashtags', product.hashtags], ['Price', product.price], ['Color', product.color], ['Size', product.size], ['Colors/Sizes (legacy)', product.variants],
+    ['Hashtags', product.hashtags], ['Price', product.price], ['Color', product.color], ['Size', product.size], ['Colors/Sizes (legacy)', product.variants],
   ]
   return <Page className="max-w-[480px] py-10">
     <Panel className="grid gap-6 border-control p-5 sm:p-7">

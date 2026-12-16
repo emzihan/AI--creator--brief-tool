@@ -54,7 +54,7 @@ test('actual PDF preview reuses bytes, preserves annotations/images, invalidates
     })
     await button('Preview Brief →').click()
     await ready().waitFor()
-    await page.getByText('A4 · PDF · Page 1 of 1', { exact: true }).waitFor()
+    await page.getByText('9:16 · PDF · Page 1 of 1', { exact: true }).waitFor()
     const source = await ready().getAttribute('data-pdf-url')
     const hash = await page.evaluate(async url => {
       const bytes = await (await fetch(url!)).arrayBuffer()
@@ -82,8 +82,8 @@ test('actual PDF preview reuses bytes, preserves annotations/images, invalidates
     await page.getByRole('status').filter({ hasText: 'PDF ready' }).waitFor({ state: 'detached', timeout: 8000 })
     const pdf = await PDFDocument.load(bytes)
     assert.equal(pdf.getPageCount(), 1)
-    assert.ok(Math.abs(pdf.getPage(0).getWidth() - 595.28) < .01)
-    assert.ok(Math.abs(pdf.getPage(0).getHeight() - 841.89) < .01)
+    assert.ok(Math.abs(pdf.getPage(0).getWidth() - 540) < .01)
+    assert.ok(Math.abs(pdf.getPage(0).getHeight() - 960) < .01)
     const annotation = pdf.context.lookup(pdf.getPage(0).node.Annots()!.get(0), PDFDict)
     assert.equal(annotation.lookup(PDFName.of('A'), PDFDict).lookup(PDFName.of('URI'), PDFString).decodeText(), referenceUrl)
     const link = page.getByRole('link', { name: 'Open reference video 01 in a new tab' })
@@ -94,7 +94,7 @@ test('actual PDF preview reuses bytes, preserves annotations/images, invalidates
     for (const width of [1440, 375]) {
       await page.setViewportSize({ width, height: 1000 })
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
-      const box = await ready().boundingBox(); assert.ok(box && Math.abs(box.width / box.height - 210 / 297) < .002)
+      const box = await ready().boundingBox(); assert.ok(box && Math.abs(box.width / box.height - 9 / 16) < .002)
     }
     await page.getByRole('combobox', { name: 'Zoom' }).selectOption('2')
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)

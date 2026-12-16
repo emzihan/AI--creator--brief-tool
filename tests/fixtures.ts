@@ -3,7 +3,7 @@ import { mockService } from '../server/mockService.ts'
 
 export const product: ProductContext = {
   name: 'Studio Lamp', description: 'A compact desk lamp with a metal shade and a simple switch for reading.',
-  keywords: 'Metal shade, Compact size, Simple switch', price: '', color: 'Blue', size: '', variants: '', mustMention: 'Show the switch',
+  keywords: 'Metal shade, Compact size, Simple switch', price: '', color: 'Blue', size: '', variants: '',
 }
 export async function regenerationRequest(type: 'hook' | 'pair' = 'hook'): Promise<RegenerateRequest> {
   const draft = await mockService.generate({ product })

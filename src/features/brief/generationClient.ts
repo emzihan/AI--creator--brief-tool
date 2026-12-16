@@ -36,7 +36,7 @@ export function generateBrief(product: ProductContext, options: RequestOptions =
   return post('/api/brief', { product: productContext(product) }, parseBriefResponse, options)
 }
 export async function regenerateContent(request: RegenerateRequest, options: RequestOptions = {}): Promise<RegenerateResponse> {
-  const result = await post('/api/regenerate', request, parseRegenerateResponse, options)
+  const result = await post('/api/regenerate', { ...request, product: productContext(request.product) }, parseRegenerateResponse, options)
   try { validateReplacement(request, result) }
   catch { throw new GenerationApiError('The mock service returned an invalid alternative. Your saved content is unchanged. Please retry.') }
   return result

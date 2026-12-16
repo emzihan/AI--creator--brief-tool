@@ -38,10 +38,9 @@ export function ContentEditor({ product, draft, onProductChange, onHookChange, o
           <div className="min-w-0"><h2 className="font-semibold wrap-anywhere">{product.name}</h2><p className="mt-2 text-sm leading-6 whitespace-pre-wrap wrap-anywhere">{product.description}</p></div>
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
-          {([['Price', product.price], ['Color', product.color], ['Size', product.size], ['Colors/Sizes (legacy)', product.variants], ['Selling Points', product.keywords]] as const).filter(([, value]) => value.trim()).map(([label, value]) =>
+          {([['Brand', product.brandName], ['Price', product.price], ['Color', product.color], ['Size', product.size], ['Colors/Sizes (legacy)', product.variants], ['Selling Points', product.keywords]] as const).filter(([, value]) => value.trim()).map(([label, value]) =>
             <div key={label} className="min-w-0"><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 whitespace-pre-wrap wrap-anywhere">{value}</dd></div>)}
         </dl>
-        <Field label="Must Mention" multiline value={product.mustMention} onChange={mustMention => onProductChange({ ...product, mustMention })} />
         <Field label="Hashtags" multiline value={product.hashtags} onChange={hashtags => onProductChange({ ...product, hashtags })} />
       </div>
     </details>

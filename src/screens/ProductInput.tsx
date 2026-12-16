@@ -33,7 +33,7 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
       document.getElementById('input-reference-' + invalidUrl)?.focus()
       return
     }
-    const invalidDetail = (['price', 'color', 'size'] as const).find(key => product[key].length > 300)
+    const invalidDetail = (['brandName', 'price', 'color', 'size'] as const).find(key => product[key].length > 300)
     if (invalidDetail) {
       document.getElementById('product-' + invalidDetail)?.focus()
       return
@@ -54,6 +54,8 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
         <section className="ui-panel grid gap-5 p-5 sm:p-6">
           <SectionTitle>Product Information</SectionTitle>
           <Field id="product-name" label="Product Name" required value={product.name} onChange={update('name')} error={submitted && !product.name.trim() ? 'Enter a product name.' : undefined} />
+          <Field id="product-brandName" label="Brand Name (optional)" value={product.brandName} onChange={update('brandName')}
+            error={submitted && product.brandName.length > 300 ? 'Use 300 characters or fewer.' : undefined} />
           <Field id="product-description" label="Product Description" required multiline value={product.description} onChange={update('description')} helper="Include what it is, who it is for, and what makes it useful." error={submitted && !product.description.trim() ? 'Enter a product description.' : undefined} />
           <div className="grid gap-4 sm:grid-cols-3">
           {(['price', 'color', 'size'] as const).map(key => <Field key={key} id={'product-' + key}
@@ -106,7 +108,6 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
         </section>
         <section className="ui-panel guidelines-section grid gap-5 p-5 sm:p-6">
           <SectionTitle>Brand &amp; Content Guidelines</SectionTitle>
-          <Field label="Must Mention (optional)" value={product.mustMention} onChange={update('mustMention')} />
           <Field label="Hashtags (optional)" value={product.hashtags} onChange={update('hashtags')} />
           <h3 className="mt-2 text-sm font-semibold">Reference TikTok URLs</h3>
           {product.referenceUrls.map((value, index) => <Field key={index} id={'input-reference-' + index}

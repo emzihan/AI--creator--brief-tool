@@ -1,4 +1,5 @@
 export interface ProductContext {
+  brandName?: string
   name: string
   /** Product context and intended uses; never a substitute for supplied selling points. */
   description: string
@@ -8,7 +9,6 @@ export interface ProductContext {
   color: string
   size: string
   variants: string
-  mustMention: string
 }
 
 /** A short spoken attention hook: pain point, curiosity, or hypothetical lifestyle/POV.
@@ -78,10 +78,13 @@ export function sellingPoints(value: string) {
 }
 
 function product(value: unknown): ProductContext {
-  const item = object(value, ['name', 'description', 'keywords', 'variants', 'mustMention', 'price', 'color', 'size'], 'Product', ['price', 'color', 'size'])
+  const item = object(value, ['name', 'description', 'keywords', 'variants', 'mustMention', 'price', 'color', 'size', 'brandName'], 'Product', ['price', 'color', 'size', 'brandName', 'mustMention'])
+  // Accept old clients' legacy field, but never forward it into active generation.
+  if (item.mustMention !== undefined) string(item.mustMention, 2000, 'Legacy requirements', false)
   const keywords = string(item.keywords, 2000, 'Selling Points')
   if (!sellingPoints(keywords).length) fail('Add at least one non-empty Selling Point.')
   return {
+    ...(item.brandName === undefined ? {} : { brandName: string(item.brandName, 300, 'Brand name', false) }),
     name: string(item.name, 160, 'Product name'),
     description: string(item.description, 12000, 'Product description'),
     keywords,
@@ -89,7 +92,6 @@ function product(value: unknown): ProductContext {
     color: string(item.color === undefined ? '' : item.color, 300, 'Color', false),
     size: string(item.size === undefined ? '' : item.size, 300, 'Size', false),
     variants: string(item.variants, 1000, 'Variants', false),
-    mustMention: string(item.mustMention, 2000, 'Brand requirements', false),
   }
 }
 function normalize(value: string) { return value.trim().replace(/\s+/gu, ' ').toLocaleLowerCase() }
@@ -161,11 +163,12 @@ export function validateReplacement(request: RegenerateRequest, response: Regene
 
 export function productContext(product: ProductContext): ProductContext {
   return {
+    ...(product.brandName?.trim() ? { brandName: product.brandName.trim() } : {}),
     name: product.name.trim(), description: product.description.trim(), keywords: product.keywords.trim(),
     price: product.price.trim(), color: product.color.trim(), size: product.size.trim(),
-    variants: product.variants.trim(), mustMention: product.mustMention.trim(),
+    variants: product.variants.trim(),
   }
 }
 export function generationSource(product: ProductContext) {
-  return JSON.stringify({ contract: 4, ...productContext(product) })
+  return JSON.stringify({ contract: 5, ...productContext(product) })
 }

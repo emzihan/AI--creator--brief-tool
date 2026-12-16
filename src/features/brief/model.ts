@@ -7,6 +7,7 @@ export interface ImageReference {
 }
 
 export interface ProductInput {
+  brandName: string
   name: string
   description: string
   image: ImageReference | null
@@ -16,7 +17,8 @@ export interface ProductInput {
   // Retained verbatim for drafts created with the combined field.
   variants: string
   keywords: string
-  mustMention: string
+  /** Deprecated legacy data only; retained verbatim and never displayed or used. */
+  mustMention?: string
   hashtags: string
   referenceUrls: string[]
 }
@@ -60,8 +62,8 @@ export const initialBrief: CurrentBrief = {
   version: 3,
   draft: null,
   product: {
-    name: '', description: '', image: null, price: '', color: '', size: '', variants: '',
-    keywords: '', mustMention: '', hashtags: '', referenceUrls: ['', ''],
+    brandName: '', name: '', description: '', image: null, price: '', color: '', size: '', variants: '',
+    keywords: '', hashtags: '', referenceUrls: ['', ''],
   },
 }
 

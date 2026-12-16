@@ -1,15 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { getDocument, GlobalWorkerOptions, type RenderTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { usePdfNavigation } from '../features/pdf/usePdfNavigation'
 import type { PdfArtifact } from '../features/pdf/usePdfArtifact'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
 type Link = { href: string; left: number; top: number; width: number; height: number }
-export function PdfViewer({ artifact, zoom, name, onReady, onError }: {
-  artifact: PdfArtifact; zoom: number; name: string; onReady: (url: string) => void; onError: (url: string, message: string) => void
+export function PdfViewer({ artifact, zoom, onZoom, name, onReady, onError }: {
+  artifact: PdfArtifact; zoom: 'page' | 'width' | number; onZoom: (zoom: number) => void; name: string; onReady: (url: string) => void; onError: (url: string, message: string) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const paper = useRef<HTMLDivElement>(null)
+  const [available, setAvailable] = useState({ width: 540, height: 960 })
+  useEffect(() => {
+    const parent = paper.current?.parentElement
+    if (!parent) return
+    const resize = () => {
+      const style = getComputedStyle(parent)
+      setAvailable({ width: Math.max(1, parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)),
+        height: Math.max(1, parent.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) })
+    }
+    const observer = new ResizeObserver(resize); observer.observe(parent); resize()
+    return () => observer.disconnect()
+  }, [])
   const [links, setLinks] = useState<Link[]>([])
   const [rendered, setRendered] = useState(false)
   useEffect(() => {
@@ -20,12 +34,12 @@ export function PdfViewer({ artifact, zoom, name, onReady, onError }: {
     let render: RenderTask | undefined
     void task.promise.then(async pdf => {
       if (!active) return
-      if (pdf.numPages !== 1) throw new Error('The brief must contain exactly one A4 page.')
+      if (pdf.numPages !== 1) throw new Error('The brief must contain exactly one 9:16 page.')
       const page = await pdf.getPage(1)
       if (!active) return
       const viewport = page.getViewport({ scale: 1 })
       const ratio = viewport.width / viewport.height
-      if (Math.abs(ratio - 210 / 297) > .001) throw new Error('The PDF page dimensions are invalid.')
+      if (Math.abs(ratio - 9 / 16) > .001) throw new Error('The PDF page dimensions are invalid.')
       const element = canvas.current!
       const display = page.getViewport({ scale: 2 })
       element.width = Math.ceil(display.width); element.height = Math.ceil(display.height)
@@ -48,7 +62,9 @@ export function PdfViewer({ artifact, zoom, name, onReady, onError }: {
     }).catch(() => { if (active) onError(artifact.url, 'The PDF viewer couldn’t display this brief. Please retry.') })
     return () => { active = false; render?.cancel(); void task.destroy().catch(() => {}) }
   }, [artifact, onReady, onError])
-  return <div className="pdf-paper" data-pdf-url={artifact.url} data-rendered={rendered} style={{ width: zoom === 1 ? 'min(100%, 720px)' : 720 * zoom + 'px', aspectRatio: artifact.width / artifact.height }}>
+  const width = zoom === 'page' ? Math.min(available.width, available.height * artifact.width / artifact.height) : zoom === 'width' ? available.width : artifact.width * zoom
+  usePdfNavigation(paper, width, artifact.width, onZoom)
+  return <div ref={paper} className="pdf-paper" data-zoom={zoom} data-pdf-url={artifact.url} data-rendered={rendered} style={{ width: width + 'px', aspectRatio: artifact.width / artifact.height }}>
     <canvas ref={canvas} role="img" aria-label={'Creator brief PDF for ' + name + '. Page 1 of ' + artifact.pageCount} className="block w-full" />
     {rendered && <div className="pdf-links" aria-label="PDF reference links">{links.map((link, index) => <a key={index} href={link.href} target="_blank" rel="noopener noreferrer"
       aria-label={'Open reference video ' + String(index + 1).padStart(2, '0') + ' in a new tab'}

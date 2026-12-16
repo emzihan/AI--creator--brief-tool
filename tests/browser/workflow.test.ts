@@ -301,7 +301,7 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
   }
 })
 
-test('PDF Product Description, Color and Size occupy separate optional rows and overflow stays single-page gated', async () => {
+test('PDF description is unlabelled and Color/Size share an optional attribute row and overflow stays single-page gated', async () => {
   const api = createApiServer()
   await new Promise<void>(resolve => api.listen(0, '127.0.0.1', resolve))
   const vite = await createViteServer({ server: {
@@ -348,16 +348,17 @@ test('PDF Product Description, Color and Size occupy separate optional rows and 
       const { PDFDocument } = await import('pdf-lib')
       const pdf = await PDFDocument.load(await readFile((await download.path())!))
       assert.equal(pdf.getPageCount(), 1)
-      assert.ok(Math.abs(pdf.getPage(0).getWidth() - 595.28) < .01)
+      assert.ok(Math.abs(pdf.getPage(0).getWidth() - 540) < .01)
       const rows = await page.evaluate(() => (window as unknown as { pdfRows: { text: string; y: number }[] }).pdfRows)
-      const description = rows.find(row => row.text.startsWith('Product Description:'))
+      const description = rows.find(row => row.text.startsWith('Lightweight running shoes'))
       const color = rows.find(row => row.text.startsWith('Color:'))
       const size = rows.find(row => row.text.startsWith('Size:'))
       assert.ok(description)
       assert.equal(Boolean(color), Boolean(entry.color))
       assert.equal(Boolean(size), Boolean(entry.size))
       if (color) assert.ok(color.y > description.y)
-      if (size) assert.ok(size.y > (color?.y ?? description.y))
+      if (size) assert.ok(size.y > description.y)
+      if (color && size) assert.ok(Math.abs(size.y - color.y) < 1)
       assert.ok(!rows.some(row => row.text.includes('Color:') && row.text.includes('Size:')))
       if (process.env.PDF_QA_DIR) {
         await mkdir(process.env.PDF_QA_DIR, { recursive: true })
@@ -373,7 +374,7 @@ test('PDF Product Description, Color and Size occupy separate optional rows and 
     await button('Preview Brief →').click()
     let downloads = 0
     page.on('download', () => downloads++)
-    await page.getByRole('alert').filter({ hasText: 'too long to fit on one A4 page' }).waitFor()
+    await page.getByRole('alert').filter({ hasText: 'too much content for a readable single-page 9:16 export' }).waitFor()
     assert.equal(await button('Export PDF').isDisabled(), true)
     assert.equal(downloads, 0)
   } finally {
@@ -613,7 +614,7 @@ test('Sprint 3 read-first editor, local editing, comparison dismissal and explic
     assert.equal(await page.locator('details').evaluate(el => (el as HTMLDetailsElement).open), false)
     await page.locator('summary').click()
     assert.deepEqual(await snapshot(), original)
-    await field('Must Mention').fill('Show the supplied metal shade.')
+    assert.equal(await page.getByRole('textbox', { name: 'Must Mention', exact: true }).count(), 0)
     await field('Hashtags').fill('#DeskSetup')
     await page.locator('summary').click()
     const saved = await snapshot()
