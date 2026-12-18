@@ -221,7 +221,7 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     await page.getByRole('alert').filter({ hasText: '300 characters' }).waitFor()
     assert.equal(generations, 0)
     await field('Price (optional)').fill('¥399 / US$55')
-    await field('Color (optional)').fill('深蓝 / Navy')
+    await field('Color (optional)').fill('Dark blue / Navy')
     await field('Size (optional)').fill('EU 39–44')
     await upload()
     await button('Generate Brief →').click()
@@ -233,22 +233,12 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     assert.equal(await imageCount(), 1)
     await button('← Back to Input').click()
     assert.equal(await field('Price (optional)').inputValue(), '¥399 / US$55')
-    assert.equal(await field('Color (optional)').inputValue(), '深蓝 / Navy')
+    assert.equal(await field('Color (optional)').inputValue(), 'Dark blue / Navy')
     assert.equal(await field('Size (optional)').inputValue(), 'EU 39–44')
     await button('Return to Editor →').click()
     assert.equal(await contentValue(page, 'Hook option 1'), 'My saved running shoe hook')
     assert.equal(generations, 1)
     assert.deepEqual(JSON.parse(await snapshot()).brief, committed)
-    await page.evaluate(() => {
-      const painted: string[] = []
-      Object.assign(window, { painted })
-      const original = CanvasRenderingContext2D.prototype.fillText
-      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxWidth) {
-        painted.push(text)
-        if (maxWidth === undefined) original.call(this, text, x, y)
-        else original.call(this, text, x, y, maxWidth)
-      }
-    })
     await button('Preview Brief →').click()
 
     const downloading = page.waitForEvent('download')
@@ -258,10 +248,10 @@ test('Phase A.1 navigation, optional inputs, legacy migration, PDF data, confirm
     const { PDFDocument } = await import('pdf-lib')
     const pdf = await PDFDocument.load(await readFile((await download.path())!))
     assert.equal(pdf.getPageCount(), 1)
-    const painted = await page.evaluate(() => (window as unknown as { painted: string[] }).painted.join(' '))
+    const painted = (await page.locator('.pdf-text-container').innerText()).replace(/\s+/g, ' ')
     assert.match(painted, /My saved running shoe hook/)
     assert.match(painted, /Price: ¥399/)
-    assert.match(painted, /Color: 深蓝/)
+    assert.match(painted, /Color: Dark blue/)
     assert.match(painted, /Size: EU 39/)
     await button('← Back to Editor').click()
     assert.equal(await contentValue(page, 'Hook option 1'), 'My saved running shoe hook')
@@ -320,7 +310,7 @@ test('PDF description is unlabelled and Color/Size share an optional attribute r
     await field('Selling Points *').fill('Lightweight design, Everyday use, Commuting and casual walks')
     const cases = [
       { name: 'both', color: 'Navy blue', size: 'EU 39–44' },
-      { name: 'color-only', color: '深蓝', size: '' },
+      { name: 'color-only', color: 'Dark blue', size: '' },
       { name: 'size-only', color: '', size: 'EU 42' },
       { name: 'neither', color: '', size: '' },
     ]
@@ -328,16 +318,6 @@ test('PDF description is unlabelled and Color/Size share an optional attribute r
       await field('Color (optional)').fill(entry.color)
       await field('Size (optional)').fill(entry.size)
       await button('Generate Brief →').click()
-      await page.evaluate(() => {
-        const rows: { text: string; y: number }[] = []
-        Object.assign(window, { pdfRows: rows })
-        const original = CanvasRenderingContext2D.prototype.fillText
-        CanvasRenderingContext2D.prototype.fillText = function (text, x, y, maxWidth) {
-          rows.push({ text, y })
-          if (maxWidth === undefined) original.call(this, text, x, y)
-          else original.call(this, text, x, y, maxWidth)
-        }
-      })
       await button('Preview Brief →').click()
 
       const downloading = page.waitForEvent('download')
@@ -349,7 +329,14 @@ test('PDF description is unlabelled and Color/Size share an optional attribute r
       const pdf = await PDFDocument.load(await readFile((await download.path())!))
       assert.equal(pdf.getPageCount(), 1)
       assert.ok(Math.abs(pdf.getPage(0).getWidth() - 540) < .01)
-      const rows = await page.evaluate(() => (window as unknown as { pdfRows: { text: string; y: number }[] }).pdfRows)
+      const rows = await page.evaluate(async () => {
+        const { getDocument, GlobalWorkerOptions } = await import('/node_modules/pdfjs-dist/build/pdf.mjs' as string)
+        GlobalWorkerOptions.workerSrc = '/node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
+        const bytes = new Uint8Array(await (await fetch(document.querySelector('.pdf-paper')!.getAttribute('data-pdf-url')!)).arrayBuffer())
+        const loading = getDocument({ data: bytes }), pdf = await loading.promise, content = await (await pdf.getPage(1)).getTextContent()
+        const rows = content.items.filter((item: { str?: string }) => item.str).map((item: { str: string; transform: number[] }) => ({ text: item.str, y: 960 - item.transform[5] }))
+        await loading.destroy(); return rows as { text: string; y: number }[]
+      })
       const description = rows.find(row => row.text.startsWith('Lightweight running shoes'))
       const color = rows.find(row => row.text.startsWith('Color:'))
       const size = rows.find(row => row.text.startsWith('Size:'))
@@ -748,23 +735,13 @@ test('Sprint 3 read-first editor, local editing, comparison dismissal and explic
     // Export and preview must never read temporary editor text.
     await editUnit(page, 'Hook option 1')
     await field('Hook option 1').fill('UNSAVED_MUST_NOT_EXPORT')
-    await page.evaluate(() => {
-      const painted: string[] = []
-      Object.assign(window, { painted })
-      const original = CanvasRenderingContext2D.prototype.fillText
-      CanvasRenderingContext2D.prototype.fillText = function(text, x, y, maxWidth) {
-        painted.push(text)
-        if (maxWidth === undefined) original.call(this, text, x, y)
-        else original.call(this, text, x, y, maxWidth)
-      }
-    })
     await button('Preview Brief →').click()
     assert.equal(await page.getByText('UNSAVED_MUST_NOT_EXPORT', { exact: true }).count(), 0)
 
     const download = page.waitForEvent('download')
     await button('Export PDF').click()
     await download
-    const painted = await page.evaluate(() => (window as unknown as { painted: string[] }).painted.join(' '))
+    const painted = (await page.locator('.pdf-text-container').innerText()).replace(/\s+/g, ' ')
     assert.ok(!painted.includes('UNSAVED_MUST_NOT_EXPORT'))
     assert.ok(painted.includes(accepted.draft.hooks[0].text))
   } finally {

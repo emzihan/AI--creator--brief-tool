@@ -18,14 +18,14 @@ test('modular PDF uses measured aligned pills, prominent safe imagery and comple
         const { generateBriefPdf } = await import('/src/features/pdf/exportBrief.ts' as string)
         const fixture = await pdfReviewFixture(kind)
         const artifact = await generateBriefPdf(fixture.product, fixture.draft, fixture.imageUrl)
-        const ctx = document.createElement('canvas').getContext('2d')!
-        const { cssFont } = await import('/src/features/pdf/text.ts' as string)
+        const { nativeFonts } = await import('/src/features/pdf/nativeFonts.ts' as string)
+        const { PDFDocument } = await import('/node_modules/.vite/deps/pdf-lib.js' as string)
+        const metrics = await nativeFonts(await PDFDocument.create(), [])
         const headings = artifact.layout.elements.filter((e: { role?: string }) => e.role === 'section-heading')
         const pills = headings.map((heading: { run: { font: object; lines: string[] }; x: number; y: number; height: number; width: number; baselineOffset: number }) => {
-          ctx.font = cssFont(heading.run.font); ctx.textBaseline = 'alphabetic'
-          const m = ctx.measureText(heading.run.lines[0])
-          return { x: heading.x, width: heading.width, height: heading.height, inkWidth: m.width,
-            top: heading.baselineOffset - m.actualBoundingBoxAscent, bottom: heading.height - heading.baselineOffset - m.actualBoundingBoxDescent }
+          const value = heading.run.lines[0], m = metrics.ink(value, heading.run.font)
+          return { x: heading.x, width: heading.width, height: heading.height, inkWidth: metrics.measure(value, heading.run.font),
+            top: heading.baselineOffset - m.ascent, bottom: heading.height - heading.baselineOffset - m.descent }
         })
         const image = artifact.layout.elements.find((e: { kind: string }) => e.kind === 'image')
         const texts = artifact.layout.elements.filter((e: { kind: string }) => e.kind === 'text')
@@ -34,8 +34,8 @@ test('modular PDF uses measured aligned pills, prominent safe imagery and comple
         const tagContent = artifact.layout.elements.find((e: { role?: string }) => e.role === 'hashtags')
         let tagInk
         if (tagContent?.run.lines.length === 1) {
-          ctx.font = cssFont(tagContent.run.font); const m = ctx.measureText(tagContent.run.lines[0])
-          tagInk = { top: tagContent.baselineOffset - m.actualBoundingBoxAscent, bottom: tagContent.height - tagContent.baselineOffset - m.actualBoundingBoxDescent }
+          const m = metrics.ink(tagContent.run.lines[0], tagContent.run.font)
+          tagInk = { top: tagContent.baselineOffset - m.ascent, bottom: tagContent.height - tagContent.baselineOffset - m.descent }
         }
         return { tagInk, base64: btoa(binary), pills, image, collision: !!collision, layout: artifact.layout, references: fixture.product.referenceUrls }
       }, kind)

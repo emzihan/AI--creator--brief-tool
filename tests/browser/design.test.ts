@@ -1,3 +1,4 @@
+import { gateNextPdf, countPdfRenders, failPdf, restorePdf } from './fixtures/pdfGate.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -117,18 +118,17 @@ test('continuous design changes debounce PDF work, retain the last valid preview
   try {
     await seed(page, app.origin); await button(page, 'Edit Design').click()
     await page.getByRole('combobox', { name: 'Zoom' }).selectOption('2'); await page.locator('.pdf-scroll').evaluate(el => { el.scrollTop = 140 })
+    await ready(page)
+    await gateNextPdf(page, 'designFontCalls', 'releaseDesignPdf')
     await page.evaluate(() => {
-      const load = document.fonts.load.bind(document.fonts); let calls = 0
-      let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve })
-      Object.assign(window, { releaseDesignPdf: release, originalFontLoad: load, designFontCalls: 0, designPaints: 0 })
-      document.fonts.load = async (...args) => { const n = ++calls; Object.assign(window, { designFontCalls: calls }); const result = await load(...args); if (n <= 3) await gate; return result }
+      Object.assign(window, { designPaints: 0 })
       const original = HTMLCanvasElement.prototype.toDataURL
       HTMLCanvasElement.prototype.toDataURL = function (...args) { if (this.width === 1620) Object.assign(window, { designPaints: (window as unknown as { designPaints: number }).designPaints + 1 }); return original.apply(this, args) }
     })
     const old = await page.locator('.pdf-paper').getAttribute('data-pdf-url')
     const canvas = await page.locator('.pdf-paper canvas').evaluate(el => (el as HTMLCanvasElement).toDataURL())
     await (await colorHex(page, 'Primary')).fill('#8C345B')
-    await page.waitForFunction(() => (window as unknown as { designFontCalls: number }).designFontCalls >= 3)
+    await page.waitForFunction(() => (window as unknown as { designFontCalls: number }).designFontCalls >= 1)
     assert.equal(await page.locator('.pdf-paper').getAttribute('data-pdf-url'), old)
     assert.equal(await page.locator('.pdf-paper canvas').evaluate(el => (el as HTMLCanvasElement).toDataURL()), canvas)
     assert.equal(await button(page, 'Export PDF').isDisabled(), true)
@@ -141,17 +141,17 @@ test('continuous design changes debounce PDF work, retain the last valid preview
     assert.equal(await page.locator('.pdf-paper').getAttribute('data-pdf-url'), latest)
     assert.equal(await page.getByRole('combobox', { name: 'Zoom' }).inputValue(), '2')
     assert.equal(await page.locator('.pdf-scroll').evaluate(el => el.scrollTop), 140)
-    await page.evaluate(() => { Object.assign(window, { designFontCalls: 0 }); const load = (window as unknown as { originalFontLoad: typeof document.fonts.load }).originalFontLoad; document.fonts.load = (...args) => { Object.assign(window, { designFontCalls: (window as unknown as { designFontCalls: number }).designFontCalls + 1 }); return load(...args) } })
+    await countPdfRenders(page, 'designFontCalls')
     const slider = page.getByRole('slider', { name: 'Background Softness' }); await slider.focus()
     for (let i = 0; i < 5; i++) await slider.press('ArrowRight')
-    await ready(page); assert.equal(await page.evaluate(() => (window as unknown as { designFontCalls: number }).designFontCalls), 3)
+    await ready(page); assert.equal(await page.evaluate(() => (window as unknown as { designFontCalls: number }).designFontCalls), 1)
     const valid = await page.locator('.pdf-paper').getAttribute('data-pdf-url')
-    await page.evaluate(() => { document.fonts.load = () => Promise.reject(new Error('Synthetic font failure')) })
+    await failPdf(page)
     await (await colorHex(page, 'Primary')).fill('#365984')
     await page.getByRole('alert').filter({ hasText: 'couldn’t be prepared' }).waitFor()
     assert.equal(await page.locator('.pdf-paper').getAttribute('data-pdf-url'), valid); assert.equal(await page.locator('.pdf-paper canvas').isVisible(), true)
     assert.equal(await button(page, 'Export PDF').isDisabled(), true)
-    await page.evaluate(() => { document.fonts.load = (window as unknown as { originalFontLoad: typeof document.fonts.load }).originalFontLoad })
+    await restorePdf(page)
     await button(page, 'Retry').click(); await ready(page)
     const url = await page.locator('.pdf-paper').getAttribute('data-pdf-url')
     const hash = await page.evaluate(async url => { const bytes = await (await fetch(url!)).arrayBuffer(); return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(v => v.toString(16).padStart(2, '0')).join('') }, url)
@@ -164,8 +164,8 @@ test('switching briefs during a pending design render cannot replace the destina
   const app = await setup(), { page } = app
   try {
     await seed(page, app.origin); await button(page, 'Edit Design').click()
-    await page.evaluate(() => { const load = document.fonts.load.bind(document.fonts); let n = 0; let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve }); Object.assign(window, { releaseBriefPdf: release, pendingFontCalls: 0 }); document.fonts.load = async (...args) => { const call = ++n; Object.assign(window, { pendingFontCalls: n }); const result = await load(...args); if (call <= 3) await gate; return result } })
-    await (await colorHex(page, 'Primary')).fill('#9B3458'); await page.waitForFunction(() => (window as unknown as { pendingFontCalls: number }).pendingFontCalls >= 3)
+    await gateNextPdf(page, 'pendingFontCalls', 'releaseBriefPdf')
+    await (await colorHex(page, 'Primary')).fill('#9B3458'); await page.waitForFunction(() => (window as unknown as { pendingFontCalls: number }).pendingFontCalls >= 1)
     await button(page, 'My Briefs').click(); await button(page, 'Open Brief: Second').click(); await ready(page)
     const destination = await page.locator('.pdf-paper').getAttribute('data-pdf-url')
     await page.evaluate(() => (window as unknown as { releaseBriefPdf: () => void }).releaseBriefPdf())

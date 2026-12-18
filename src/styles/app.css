@@ -400,3 +400,23 @@ button.design-swatch-control { cursor: pointer; border-radius: 8px; }
 .brand-logo-saved { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .brand-logo-thumbnail { display: flex; align-items: center; justify-content: center; flex: 0 0 76px; height: 68px; padding: 6px; border: 1px solid var(--color-line); border-radius: 8px; background: #FAFBFC; }
 .brand-logo-thumbnail img { width: 100%; height: 100%; object-fit: contain; }
+
+/* PDF.js selection geometry comes from the actual native PDF text, not app data.
+   Visible lettering is painted by PDF.js from embedded vector font outlines. */
+.pdf-text-container { position: absolute; inset: 0; transform-origin: 0 0; z-index: 1; pointer-events: none; }
+.pdf-text-layer { position: absolute; inset: 0; overflow: clip; text-align: initial; line-height: 1; letter-spacing: normal; word-spacing: normal; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; pointer-events: auto;
+  --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.pdf-text-layer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; user-select: text; }
+.pdf-text-layer > :not(.markedContent), .pdf-text-layer .markedContent span:not(.markedContent) { --font-height: 0; --scale-x: 1; --rotate: 0deg; font-size: calc(var(--text-scale-factor) * var(--font-height)); transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.pdf-text-layer .markedContent { display: contents; }
+.pdf-text-layer ::selection { background: #1b8d9250; }
+.pdf-links { z-index: 2; }
+.pdf-scroll.pdf-can-pan .pdf-text-layer span { cursor: grab; }
+.pdf-scroll.pdf-is-panning .pdf-text-layer :is(span, br) { user-select: none; cursor: grabbing; }
+
+.preview-export-buttons { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .preview-actions { flex-wrap: wrap; }
+  .preview-export-buttons { flex: 1 0 100%; }
+  .preview-export-buttons > button { flex: 1; }
+}

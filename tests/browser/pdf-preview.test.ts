@@ -1,3 +1,4 @@
+import { gateNextPdf, failPdf, restorePdf } from './fixtures/pdfGate.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createHash } from 'node:crypto'
@@ -60,10 +61,10 @@ test('actual PDF preview reuses bytes, preserves annotations/images, invalidates
       const bytes = await (await fetch(url!)).arrayBuffer()
       return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('')
     }, source)
-    const imageAndText = await page.evaluate(() => ({ images: (window as unknown as { images: string[] }).images, painted: (window as unknown as { painted: string[] }).painted.join(' ') }))
+    const imageAndText = await page.evaluate(() => ({ images: (window as unknown as { images: string[] }).images, painted: (window as unknown as { painted: string[] }).painted.join(' '), extracted: document.querySelector('.pdf-text-container')!.textContent! }))
     assert.ok(imageAndText.images.some(url => url.startsWith('blob:')))
-    assert.ok(imageAndText.painted.includes('Saved opening for the PDF'))
-    assert.ok(!imageAndText.painted.includes('UNSAVED EXCLUDED'))
+    assert.ok(imageAndText.extracted.includes('Saved opening for the PDF'))
+    assert.ok(!imageAndText.extracted.includes('UNSAVED EXCLUDED'))
     const beforeExport = imageAndText.painted
     const downloadReady = page.waitForEvent('download')
     await button('Export PDF').click()
@@ -101,22 +102,9 @@ test('actual PDF preview reuses bytes, preserves annotations/images, invalidates
     assert.equal(await page.locator('.pdf-scroll').evaluate(el => el.scrollWidth > el.clientWidth), true)
     await button('← Back to Editor').click()
     // Block obsolete generation results; the newer artifact must stay current.
-    await page.evaluate(() => {
-      const original = document.fonts.load.bind(document.fonts)
-      let calls = 0
-      let release: () => void = () => {}
-      const gate = new Promise<void>(resolve => { release = resolve })
-      Object.assign(window, { releasePdfFonts: release })
-      document.fonts.load = async (...args) => {
-        const call = ++calls
-        Object.assign(window, { fontCalls: calls })
-        const fonts = await original(...args)
-        if (call <= 3) await gate
-        return fonts
-      }
-    })
+    await gateNextPdf(page, 'fontCalls', 'releasePdfFonts')
     await button('Preview Brief →').click()
-    await page.waitForFunction(() => (window as unknown as { fontCalls: number }).fontCalls >= 3)
+    await page.waitForFunction(() => (window as unknown as { fontCalls: number }).fontCalls >= 1)
     await page.getByRole('status').filter({ hasText: 'Preparing your preview...' }).waitFor()
     assert.equal(await button('Export PDF').isDisabled(), true)
     await button('← Back to Editor').click()
@@ -131,12 +119,12 @@ test('actual PDF preview reuses bytes, preserves annotations/images, invalidates
     const oldUrlAlive = await page.evaluate(async url => { try { return (await fetch(url!)).ok } catch { return false } }, source)
     assert.equal(oldUrlAlive, false)
     await button('← Back to Editor').click()
-    await page.evaluate(() => { document.fonts.load = () => Promise.reject(new Error('Test font failure')) })
+    await failPdf(page)
     await button('Preview Brief →').click()
     await page.getByRole('alert').filter({ hasText: 'couldn’t be prepared' }).waitFor()
     assert.equal(await button('Export PDF').isDisabled(), true)
     assert.equal(await ready().count(), 0)
-    await page.evaluate(() => { delete (document.fonts as unknown as { load?: unknown }).load })
+    await restorePdf(page)
     await button('Retry').click(); await ready().waitFor()
   } finally {
     await browser?.close(); await vite.close()

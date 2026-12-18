@@ -28,9 +28,9 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, desi
   const [readyUrl, setReadyUrl] = useState('')
   const [viewerError, setViewerError] = useState<{ url: string; message: string }>()
   const [downloadError, setDownloadError] = useState('')
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<'pdf' | 'pptx' | null>(null)
   const exportLock = useRef(false)
-  const [toast, setToast] = useState(false)
+  const [toast, setToast] = useState<'pdf' | 'pptx' | null>(null)
   const [zoom, setZoom] = useState<'page' | 'width' | number>('page')
   const workspace = useRef<HTMLElement>(null)
   const actions = useRef<HTMLDivElement>(null)
@@ -53,7 +53,7 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, desi
   }, [designOpen])
   const onReady = useCallback((url: string) => { setReadyUrl(url); markDisplayed(url) }, [markDisplayed])
   const onViewerError = useCallback((url: string, message: string) => setViewerError({ url, message }), [])
-  const dismissToast = useCallback(() => setToast(false), [])
+  const dismissToast = useCallback(() => setToast(null), [])
   const failure = (logo && logoUnavailable ? 'The saved brand logo could not be opened. Replace or remove it in Edit Design.' : undefined) || error || (viewerError?.url === artifact?.url ? viewerError?.message : undefined)
   const ready = Boolean(artifact && artifact.url === readyUrl && !updating && !failure && !designSaving && !logoBusy && !storageError)
   const currentArtifact = useRef<typeof artifact>(undefined)
@@ -62,14 +62,33 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, desi
   function retryPreview() { setViewerError(undefined); setDownloadError(''); setReadyUrl(''); retry() }
   async function downloadBrief() {
     if (!artifact || !ready || exportLock.current) return
-    exportLock.current = true; setExporting(true); setToast(false); setDownloadError('')
+    exportLock.current = true; setExporting('pdf'); setToast(null); setDownloadError('')
     try {
       const { initiatePdfDownload } = await import('../features/pdf/exportBrief')
       if (currentArtifact.current?.url !== artifact.url) return
       initiatePdfDownload(artifact.url, artifact.fileName)
-      setToast(true)
+      setToast('pdf')
     } catch { setDownloadError('The download couldn’t be initiated. Please try again.') }
-    finally { exportLock.current = false; setExporting(false) }
+    finally { exportLock.current = false; setExporting(null) }
+  }
+  async function downloadPptx() {
+    const snapshot = currentArtifact.current
+    if (!snapshot || exportLock.current) return
+    exportLock.current = true; setExporting('pptx'); setToast(null); setDownloadError('')
+    try {
+      const { generateBriefPptx } = await import('../features/pptx/exportBrief')
+      if (currentArtifact.current !== snapshot) return
+      const output = await generateBriefPptx(snapshot, imageUrl, logoUrl)
+      // Any content/design/asset/save change invalidates this export attempt.
+      if (currentArtifact.current !== snapshot) return
+      const url = URL.createObjectURL(output.blob)
+      try {
+        const link = document.createElement('a'); link.href = url; link.download = output.fileName; document.body.append(link)
+        try { link.click() } finally { link.remove() }
+        setToast('pptx')
+      } finally { setTimeout(() => URL.revokeObjectURL(url), 60_000) }
+    } catch { if (currentArtifact.current === snapshot) setDownloadError('The PowerPoint export couldn’t be prepared. Please try Export PPTX again. Your saved brief is unchanged.') }
+    finally { exportLock.current = false; setExporting(null) }
   }
   return <Page className="preview-page max-w-[1200px] py-4">
     <div className={"preview-design-layout" + (designOpen ? " is-design-open" : "")}><div className="preview-main">
@@ -113,7 +132,7 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, desi
       <h3>Hashtags</h3><p>{product.hashtags}</p>
     </div>
     {downloadError && <p role="alert" className="mt-4 text-sm text-danger">{downloadError}</p>}
-    <div ref={actions} className="preview-actions"><Button onClick={onEdit}>← Back to Editor</Button><Button primary disabled={!ready || exporting} onClick={downloadBrief}>{exporting ? 'Starting download…' : 'Export PDF'}</Button></div>
-    {toast && <Toast title="PDF ready" message="Your download has been initiated." onDismiss={dismissToast} />}
+    <div ref={actions} className="preview-actions"><Button onClick={onEdit}>← Back to Editor</Button><div className="preview-export-buttons"><Button disabled={!ready || Boolean(exporting)} onClick={downloadPptx}>{exporting === 'pptx' ? 'Preparing PPTX…' : 'Export PPTX'}</Button><Button primary disabled={!ready || Boolean(exporting)} onClick={downloadBrief}>{exporting === 'pdf' ? 'Starting download…' : 'Export PDF'}</Button></div></div>
+    {toast && <Toast title={toast === 'pptx' ? 'PPTX ready' : 'PDF ready'} message="Your download has been initiated." onDismiss={dismissToast} />}
   </Page>
 }

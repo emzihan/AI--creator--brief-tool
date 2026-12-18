@@ -36,7 +36,7 @@ export function usePdfArtifact(product: ProductInput, draft: BriefDraft, imageUr
         setState({ source, artifact: { ...result, url } }); setPending(false)
       }).catch(error => {
         if (!active) return
-        setState(previous => ({ source, artifact: previous?.artifact, error: error instanceof Error && error.name === 'BriefOverflowError'
+        setState(previous => ({ source, artifact: previous?.artifact, error: error instanceof Error && ['BriefOverflowError', 'PdfFontError'].includes(error.name)
           ? error.message : 'The PDF preview couldn’t be prepared. Please retry.' }))
         setPending(false)
       })

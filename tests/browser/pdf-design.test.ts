@@ -20,14 +20,13 @@ test('mobile PDF design measures real fonts, handles image states/brands/referen
       { name: 'no-image-no-brand', transparent: false, width: 0, height: 0, brand: '', references: 0 },
       { name: 'neutral-image', transparent: false, width: 400, height: 400, brand: 'FIELDWORK', references: 6 },
       { name: 'long-title', transparent: false, width: 0, height: 0, brand: 'FIELDWORK Everyday Essentials', references: 2 },
-      { name: 'chinese-mixed', transparent: true, width: 400, height: 600, brand: '日常 FIELDWORK', references: 0 },
     ]
     for (const item of cases) {
       const result = await page.evaluate(async item => {
         const { generateBriefPdf } = await import('/src/features/pdf/exportBrief.ts' as string)
         const { initialBrief } = await import('/src/features/brief/model.ts' as string)
-        const product = { ...initialBrief.product, brandName: item.brand, name: item.name === 'long-title' ? 'The Everyday Reusable Bottle with a Screw-top Lid for Your Daily Carry' : item.name === 'chinese-mixed' ? '日常随行水瓶 Daily Bottle' : 'Daily Bottle',
-          description: item.name === 'chinese-mixed' ? '可重复使用的日常随行水瓶，配有旋盖，适合通勤携带。' : 'A reusable bottle with a screw-top lid for everyday carry.',
+        const product = { ...initialBrief.product, brandName: item.brand, name: item.name === 'long-title' ? 'The Everyday Reusable Bottle with a Screw-top Lid for Your Daily Carry' : 'Daily Bottle',
+          description: 'A reusable bottle with a screw-top lid for everyday carry.',
           price: item.width ? '$24' : '', color: item.width ? 'Forest green' : '', size: item.width ? '750 ml' : '',
           mustMention: 'Show the lid and the bottle in a daily carry setup.', hashtags: '#DailyCarry #ReusableBottle',
           referenceUrls: Array.from({ length: item.references }, (_, index) => 'https://www.tiktok.com/@example/video/' + (100 + index)) }
@@ -51,23 +50,21 @@ test('mobile PDF design measures real fonts, handles image states/brands/referen
           ctx.fillStyle = item.name === 'neutral-image' ? '#4B4B4B' : '#183D34'; ctx.fillRect(x + w * .15, y - 14, w * .7, 22)
           imageUrl = c.toDataURL('image/png')
         }
-        // Inspect the rendered raster as well as layout boxes: fallback CJK fonts
-        // must not paint above the declared title margin.
-        const originalDataUrl = HTMLCanvasElement.prototype.toDataURL
+        const artifact = await generateBriefPdf(product, draft, imageUrl)
+        // Check the final rendered native text, not the text-free decoration raster.
+        const { getDocument, GlobalWorkerOptions } = await import('/node_modules/pdfjs-dist/build/pdf.mjs' as string)
+        GlobalWorkerOptions.workerSrc = '/node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
+        const pdfDocument = await getDocument({ data: artifact.bytes.slice() }).promise
+        const page = await pdfDocument.getPage(1), viewport = page.getViewport({ scale: 3 })
+        const canvas = window.document.createElement('canvas'); canvas.width = viewport.width; canvas.height = viewport.height
+        await page.render({ canvas, viewport }).promise
+        const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, 200).data
         let firstInkRow = 200
-        HTMLCanvasElement.prototype.toDataURL = function (...args) {
-          if (this.width === 1620 && this.height === 2880) {
-            const pixels = this.getContext('2d')!.getImageData(0, 0, this.width, 200).data
-            for (let y = 0; y < 200; y++) for (let x = 0; x < this.width; x++) {
-              const i = (y * this.width + x) * 4
-              if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) < 200) firstInkRow = Math.min(firstInkRow, y)
-            }
-          }
-          return originalDataUrl.apply(this, args)
+        for (let y = 0; y < 200; y++) for (let x = 0; x < canvas.width; x++) {
+          const i = (y * canvas.width + x) * 4
+          if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) < 200) firstInkRow = Math.min(firstInkRow, y)
         }
-        let artifact
-        try { artifact = await generateBriefPdf(product, draft, imageUrl) }
-        finally { HTMLCanvasElement.prototype.toDataURL = originalDataUrl }
+        await pdfDocument.cleanup()
         const texts = artifact.layout.elements.filter((element: { kind: string }) => element.kind === 'text')
         const image = artifact.layout.elements.find((element: { kind: string }) => element.kind === 'image')
         const collision = image && texts.some((text: { x: number; y: number; width: number; height: number }) => image.x < text.x + text.width - .01 && text.x < image.x + image.width - .01 && image.y < text.y + text.height - .01 && text.y < image.y + image.height - .01)

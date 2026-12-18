@@ -1,4 +1,5 @@
-export const PDF_FONTS = { sans: '"Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif', serif: 'Georgia, "Noto Serif CJK SC", "Songti SC", SimSun, serif' }
+import { EXPORT_TYPOGRAPHY } from '../export/typography.ts'
+export const PDF_FONTS = { sans: EXPORT_TYPOGRAPHY.sans.canvasFamily, serif: EXPORT_TYPOGRAPHY.serif.canvasFamily }
 export interface FontSpec { family: 'sans' | 'serif'; size: number; weight: 400 | 700 }
 export type MeasureText = (text: string, font: FontSpec) => number
 export interface TextRun { lines: string[]; font: FontSpec; lineHeight: number; height: number }
