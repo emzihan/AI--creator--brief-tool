@@ -79,15 +79,22 @@ test('copy height alone controls the header for every aspect ratio, transparency
         const copy = layout.elements.filter(e => e.kind === 'text' && ['description', 'attribute-label', 'attribute-value'].includes(e.role))
         const top = Math.min(...copy.map(e => e.y)), bottom = Math.max(...copy.map(e => e.y + e.height))
         const image = layout.elements.find(e => e.kind === 'image')!
-        assert.ok(image.height <= bottom - top + .001)
-        assert.ok(image.y >= top - .001 && image.y + image.height <= bottom + .001)
-        assert.ok(Math.abs(image.y + image.height / 2 - (top + bottom) / 2) < .001)
+        if (!transparent) {
+          assert.ok(image.height <= bottom - top + .001)
+          assert.ok(image.y >= top - .001 && image.y + image.height <= bottom + .001)
+          assert.ok(Math.abs(image.y + image.height / 2 - (top + bottom) / 2) < .001)
+        } else {
+          const heading = layout.elements.find(e => e.kind === 'text' && e.role === 'section-heading')!
+          assert.ok(image.y >= top - .001 && image.y + image.height <= heading.y + heading.height + .001)
+          const firstHook = layout.elements.find(e => e.kind === 'text' && e.role === 'hook')!
+          assert.ok(image.y + image.height < firstHook.y)
+        }
         assert.ok(Math.abs(image.width / image.height - width / height) < .001)
         const hooks = layout.elements.find(e => e.kind === 'gradient' && e.variant === 'hooks')!
         assert.ok(Math.abs(hooks.y - bottom - layout.spacing) < .001)
         if (firstTop === undefined) firstTop = hooks.y
         else assert.equal(hooks.y, firstTop, 'image shape must not move the first block')
-        assert.equal(layout.overlap, false)
+        assert.equal(layout.overlap, transparent && image.y + image.height > hooks.y)
       }
     }
   }
@@ -115,4 +122,19 @@ test('connected Hashtag Bar shares subtitle scale, has no surrounding label inse
   }
   const empty = buildBriefLayout(measure, { ...initialBrief.product, name: 'Runner', description: 'Mesh shoes.', hashtags: '  ' }, draft)
   assert.ok(!empty.elements.some(e => e.kind === 'shape' && e.role?.startsWith('hashtag-')))
+})
+
+test('transparent images enlarge into safe Hook background while wide subjects fall back without shifting content', () => {
+  const product = { ...initialBrief.product, name: 'Daily product', description: 'A compact product for daily routines.', price: '25', color: 'Ivory', size: '50 ml' }
+  const geometry = { width: 200, height: 600, transparent: false, crop: { x: 0, y: 0, width: 200, height: 600 } }
+  const opaque = buildBriefLayout(measure, product, draft, geometry)
+  const transparent = buildBriefLayout(measure, product, draft, { ...geometry, transparent: true })
+  const image = (layout: typeof opaque) => layout.elements.find(e => e.kind === 'image')!
+  const hooks = (layout: typeof opaque) => layout.elements.find(e => e.kind === 'gradient' && e.variant === 'hooks')!
+  assert.ok(image(transparent).height > image(opaque).height)
+  assert.equal(transparent.overlap, true); assert.equal(opaque.overlap, false)
+  assert.equal(hooks(transparent).y, hooks(opaque).y)
+  const wide = buildBriefLayout(measure, product, draft, { ...geometry, width: 10000, height: 100, transparent: true })
+  assert.equal(wide.overlap, false); assert.equal(hooks(wide).y, hooks(opaque).y)
+  assert.ok(image(wide).width <= 239)
 })

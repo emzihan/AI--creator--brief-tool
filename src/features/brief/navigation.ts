@@ -1,7 +1,7 @@
 import type { BriefScreen, CurrentBrief } from './model'
 
 export function hasMeaningfulDraft(brief: CurrentBrief) {
-  return Boolean(brief.draft || brief.product.image || Object.entries(brief.product).some(([key, value]) =>
+  return Boolean(brief.draft || brief.logo || brief.product.image || Object.entries(brief.product).some(([key, value]) =>
     key !== 'image' && (Array.isArray(value) ? value.some(item => item.trim()) : typeof value === 'string' && value.trim()),
   ))
 }

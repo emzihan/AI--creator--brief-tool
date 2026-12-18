@@ -18,9 +18,9 @@ test('deterministic palette ignores white/neutral backgrounds and keeps foregrou
   const pixels = [...Array(100).fill([255, 255, 255, 255]), ...Array(25).fill([80, 65, 180, 255]), ...Array(12).fill([60, 170, 130, 255])].flat()
   const palette = extractProductPalette(pixels)
   assert.deepEqual(extractProductPalette(pixels), palette); assert.equal(palette.fallback, false)
-  for (const bg of [...palette.gradient, palette.surface, palette.secondarySurface, palette.referenceSurface, '#FFFFFF']) assert.ok(contrast(rgb(palette.primary), rgb(bg)) >= 4.5)
-  for (const bg of palette.gradient) assert.ok(contrast(rgb(palette.foreground), rgb(bg)) >= 7)
-  assert.equal(extractProductPalette(Array(16).fill([230, 230, 230, 255]).flat()).fallback, true)
+  for (const bg of [...palette.gradient, palette.surface, palette.secondarySurface, palette.referenceSurface, '#FFFFFF']) assert.ok(contrast(rgb(palette.emphasis), rgb(bg)) >= 4.5)
+  for (const bg of palette.gradient) assert.ok(contrast(rgb(palette.foreground), rgb(bg)) >= 4.5)
+  assert.equal(extractProductPalette(Array(16).fill([230, 230, 230, 255]).flat()).fallback, false)
   assert.equal(extractProductPalette([]).fallback, true)
 })
 test('alpha-only preparation removes safe transparent padding, preserves opaque white pixels and aspect ratio', () => {

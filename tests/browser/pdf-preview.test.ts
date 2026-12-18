@@ -111,12 +111,12 @@ test('actual PDF preview reuses bytes, preserves annotations/images, invalidates
         const call = ++calls
         Object.assign(window, { fontCalls: calls })
         const fonts = await original(...args)
-        if (call <= 4) await gate
+        if (call <= 3) await gate
         return fonts
       }
     })
     await button('Preview Brief →').click()
-    await page.waitForFunction(() => (window as unknown as { fontCalls: number }).fontCalls >= 4)
+    await page.waitForFunction(() => (window as unknown as { fontCalls: number }).fontCalls >= 3)
     await page.getByRole('status').filter({ hasText: 'Preparing your preview...' }).waitFor()
     assert.equal(await button('Export PDF').isDisabled(), true)
     await button('← Back to Editor').click()

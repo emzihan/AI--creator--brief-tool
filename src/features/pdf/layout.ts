@@ -11,7 +11,7 @@ export interface TextElement extends Bounds { kind: 'text'; role: string; run: T
 export type LayoutElement = TextElement
   | (Bounds & { kind: 'shape'; fill: ColorRole; radius: number; role?: string })
   | (Bounds & { kind: 'gradient'; radius: number; variant: 'hooks' | 'points' })
-  | (Bounds & { kind: 'image' })
+  | (Bounds & { kind: 'image' | 'logo' })
   | (Bounds & { kind: 'icon'; symbol: SemanticIcon | 'play' | 'check' | 'external'; color: ColorRole })
   | (Bounds & { kind: 'link'; url: string })
 export interface BriefLayout { page: { width: number; height: number; margin: number; format: string }; elements: LayoutElement[]; bodySize: number; spacing: number; usedHeight: number; imageState: 'transparent' | 'opaque' | 'none'; imagePlacement: 'side' | 'stacked' | 'none'; overlap: boolean }
@@ -37,12 +37,15 @@ const profiles: Profile[] = [
   { body: 12.5, gap: 6, pad: 10 },
 ]
 export type MeasureInk = (value: string, font: FontSpec) => { ascent: number; descent: number }
-export function buildBriefLayout(measure: MeasureText, product: ProductInput, draft: BriefDraft, image?: ImageGeometry, references: Reference[] = [], ink: MeasureInk = (_value, font) => ({ ascent: font.size * .8, descent: font.size * .2 })): BriefLayout {
+export function buildBriefLayout(measure: MeasureText, product: ProductInput, draft: BriefDraft, image?: ImageGeometry, references: Reference[] = [], ink: MeasureInk = (_value, font) => ({ ascent: font.size * .8, descent: font.size * .2 }), logo?: ImageGeometry): BriefLayout {
   const { width: pageWidth, height: pageHeight, margin } = MOBILE_PAGE
   const full = pageWidth - margin * 2
   function attempt(profile: Profile, spread = 0): BriefLayout {
     const elements: LayoutElement[] = []
     const backgrounds: LayoutElement[] = []
+    let imageElement: (Bounds & { kind: 'image' }) | undefined
+    let overlapsHook = false
+    let infoBottom = 0
     const body = profile.body, innerX = margin + 16, innerWidth = full - 32
     const headingFont: FontSpec = { family: 'sans', size: 14, weight: 700 }
     // Section headings and the connected Hashtags label share typography and height.
@@ -124,7 +127,8 @@ export function buildBriefLayout(measure: MeasureText, product: ProductInput, dr
         x: pageWidth - margin - imageColumn, y: infoTop,
         width: imageColumn, height: infoHeight,
       })
-      elements.push({ kind: 'image', ...rect })
+      imageElement = { kind: 'image', ...rect }; elements.push(imageElement)
+      infoBottom = y
     }
     y += profile.gap
     function section(label: string, variant: 'hooks' | 'points', content: () => void, reserve = 0) {
@@ -143,6 +147,29 @@ export function buildBriefLayout(measure: MeasureText, product: ProductInput, dr
         if (index < draft.hooks.length - 1) y += profile.gap * .65
       })
     })
+    // Only transparent subjects can use the measured empty right side of the
+    // Hook header. Copy/block positions never move to accommodate enlargement.
+    if (image?.transparent && imageElement) {
+      const hook = backgrounds.find(element => element.kind === 'gradient' && element.variant === 'hooks')!
+      const safety = 4
+      let bottom = Math.min(pageHeight - margin, hook.y + profile.pad + pillHeight)
+      const occupied = elements.filter(element => element !== imageElement).map(element => {
+        if (element.kind !== 'text') return element
+        const width = Math.max(...element.run.lines.map(line => measure(line, element.run.font)), 0)
+        return { ...element, width: Math.min(element.width, width) }
+      })
+      const columnX = pageWidth - margin - imageColumn
+      for (const obstacle of occupied) {
+        if (obstacle.x + obstacle.width + safety <= columnX || obstacle.x - safety >= pageWidth - margin) continue
+        if (obstacle.y + obstacle.height + safety > infoTop && obstacle.y - safety < bottom) bottom = Math.max(infoBottom, obstacle.y - safety)
+      }
+      const candidate = containedImage(image, { x: columnX, y: infoTop, width: imageColumn, height: Math.max(0, bottom - infoTop) })
+      const collision = occupied.some(obstacle => candidate.x < obstacle.x + obstacle.width + safety && candidate.x + candidate.width + safety > obstacle.x && candidate.y < obstacle.y + obstacle.height + safety && candidate.y + candidate.height + safety > obstacle.y)
+      if (!collision && candidate.height > imageElement.height + .01) {
+        Object.assign(imageElement, candidate)
+        overlapsHook = candidate.y + candidate.height > hook.y
+      }
+    }
     section('Selling & Talking Points', 'points', () => {
       draft.talkingPoints.forEach((pair, index) => {
         const symbol = semanticIcon(pair.sellingPoint) ?? 'check'
@@ -189,24 +216,35 @@ export function buildBriefLayout(measure: MeasureText, product: ProductInput, dr
       backgrounds.push({ kind: 'shape', x: margin, y: start, width: full, height: y - start, fill: 'referenceSurface', radius: 20 })
       y += profile.gap
     }
+    // Footer uses only the space its saved hashtags/logo need. Branding never
+    // changes the product header, and the fitting profiles include this height.
+    const logoMaxHeight = Math.max(pillHeight * 2, body * 3)
+    const logoWidth = logo ? Math.min(full * .22, logo.width / logo.height * logoMaxHeight) : 0
+    const logoHeight = logo ? logoWidth * logo.height / logo.width : 0
+    const hashtagWidth = logo ? full - logoWidth - 12 : full
+    let tagHeight = 0
     if (product.hashtags.trim()) {
       const labelWidth = measure('Hashtags', headingFont) + 20
-      const valueX = margin + labelWidth + 10, available = pageWidth - margin - 10 - valueX
+      const valueX = margin + labelWidth + 10, available = margin + hashtagWidth - 10 - valueX
       const run = wrapText(measure, product.hashtags, available, { family: 'sans', size: body, weight: 400 })
       const single = run.lines.length === 1
       const height = single ? pillHeight : Math.max(pillHeight, run.height + 12)
-      const labelY = y + (height - pillHeight) / 2
+      tagHeight = height
+      const tagY = y + (Math.max(height, logoHeight) - height) / 2
+      const labelY = tagY + (height - pillHeight) / 2
       // The light segment joins behind the label's right cap. It never surrounds
       // the label's left/top/bottom edges, even when the content wraps to more rows.
-      backgrounds.push({ kind: 'shape', role: 'hashtag-background', x: margin + labelWidth / 2, y, width: full - labelWidth / 2, height, fill: 'surface', radius: pillHeight / 2 })
+      backgrounds.push({ kind: 'shape', role: 'hashtag-background', x: margin + labelWidth / 2, y: tagY, width: hashtagWidth - labelWidth / 2, height, fill: 'surface', radius: pillHeight / 2 })
       elements.push({ kind: 'shape', role: 'hashtag-label', x: margin, y: labelY, width: labelWidth, height: pillHeight, fill: 'primary', radius: pillHeight / 2 })
       centered('Hashtags', margin, labelY, labelWidth, pillHeight, headingFont, 'white', 'hashtag-heading')
       const metric = ink(run.lines[0], run.font)
-      elements.push({ kind: 'text', role: 'hashtags', x: valueX, y: single ? y : y + 6, width: available, height: single ? height : run.height, color: 'ink', run: single ? { ...run, lineHeight: height, height } : run,
+      elements.push({ kind: 'text', role: 'hashtags', x: valueX, y: single ? tagY : tagY + 6, width: available, height: single ? height : run.height, color: 'ink', run: single ? { ...run, lineHeight: height, height } : run,
         ...(single ? { baselineOffset: (height - metric.ascent - metric.descent) / 2 + metric.ascent } : {}) })
-      y += height + profile.gap
     }
-    return { page: MOBILE_PAGE, elements: [...backgrounds, ...elements], bodySize: body, spacing: profile.gap, usedHeight: y - profile.gap + margin, imageState: !image ? 'none' : image.transparent ? 'transparent' : 'opaque', imagePlacement: image ? 'side' : 'none', overlap: false }
+    const footerHeight = Math.max(tagHeight, logoHeight)
+    if (logo) elements.push({ kind: 'logo', ...containedImage(logo, { x: pageWidth - margin - logoWidth, y, width: logoWidth, height: footerHeight }) })
+    if (footerHeight) y += footerHeight + profile.gap
+    return { page: MOBILE_PAGE, elements: [...backgrounds, ...elements], bodySize: body, spacing: profile.gap, usedHeight: y - profile.gap + margin, imageState: !image ? 'none' : image.transparent ? 'transparent' : 'opaque', imagePlacement: image ? 'side' : 'none', overlap: overlapsHook }
   }
   for (const profile of profiles) {
     const layout = attempt(profile)

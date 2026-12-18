@@ -1,8 +1,11 @@
+import { cleanupUnusedAssets } from '../features/brief/workspace'
+import { validateLogoFile } from '../features/pdf/logo'
+import { defaultDesign, validDesign, type BriefDesign } from '../features/brief/design'
 import { entryStage } from '../features/brief/navigation'
 import { generateBrief, regenerateContent } from '../features/brief/generationClient'
 import { createRequestCoordinator } from '../features/brief/requestCoordinator'
 import { productContext, sellingPoints } from '../../shared/aiContracts.ts'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AppShell, type Step } from '../components/AppShell'
 import { ItemComparison } from '../features/brief/ItemComparison'
 import { type CurrentBrief, type SellingPointPair, type ItemGroup, type ProductInput as Product } from '../features/brief/model'
@@ -60,8 +63,14 @@ export function BriefWorkflow({ record, onSave, onHome, onLibrary, onNew }: {
   const requests = useRef(createRequestCoordinator())
   const [generationError, setGenerationError] = useState('')
   const [storageError, setStorageError] = useState(false)
+  const [designSaves, setDesignSaves] = useState(0)
   const { product, draft } = brief
   const image = useImageUrl(product.image?.id)
+  const logo = useImageUrl(brief.logo?.id)
+  const logoRevision = useRef(0)
+  const [logoBusy, setLogoBusy] = useState(false)
+  const [logoError, setLogoError] = useState('')
+  useLayoutEffect(() => () => { logoRevision.current++ }, [])
 
   useEffect(() => {
     let active = true
@@ -91,8 +100,18 @@ export function BriefWorkflow({ record, onSave, onHome, onLibrary, onNew }: {
   function commitBrief(next: CurrentBrief, stage: Stage = view.name === 'preview' ? 'preview' : view.name === 'input' ? 'input' : 'editor') {
     briefRef.current = next
     setBrief(next)
-    void onSave(next, stage).then(() => setStorageError(false)).catch(() => setStorageError(true))
+    return onSave(next, stage).then(() => setStorageError(false)).catch(() => setStorageError(true))
   }
+  const updateDesign = useCallback((design: BriefDesign) => {
+    if (!validDesign(design) || JSON.stringify(briefRef.current.design) === JSON.stringify(design)) return
+    setDesignSaves(count => count + 1)
+    void commitBrief({ ...briefRef.current, design }, 'preview').finally(() => setDesignSaves(count => count - 1))
+  }, [record.id, onSave])
+  const updateAutoPalette = useCallback((imageId: string | null, colors: string[]) => {
+    const current = briefRef.current
+    if ((current.product.image?.id ?? null) !== imageId || current.design?.mode === 'manual') return
+    updateDesign({ ...defaultDesign(), ...current.design, mode: 'auto', colors: [...colors], imageId })
+  }, [updateDesign])
   function updateProduct(updated: Product) {
     invalidateRequest()
     commitBrief({ ...briefRef.current, product: updated })
@@ -119,6 +138,27 @@ export function BriefWorkflow({ record, onSave, onHome, onLibrary, onNew }: {
       commitBrief({ ...briefRef.current, product: { ...briefRef.current.product, image: { id, name: file.name, type: file.type } } })
     })()
     await write
+  }
+
+  async function uploadLogo(file: File) {
+    const revision = ++logoRevision.current
+    const active = () => revision === logoRevision.current
+    let id: string | undefined
+    setLogoBusy(true); setLogoError('')
+    try {
+      await validateLogoFile(file)
+      if (!active()) return
+      id = crypto.randomUUID(); await saveImage(id, file)
+      if (!active()) { await cleanupUnusedAssets([id]); return }
+      await commitBrief({ ...briefRef.current, logo: { id, name: file.name, type: file.type } }, 'preview')
+    } catch (failure) {
+      if (active()) setLogoError(failure instanceof Error ? failure.message : 'The logo could not be saved. Please try again.')
+      if (id) await cleanupUnusedAssets([id])
+    } finally { if (active()) setLogoBusy(false) }
+  }
+  function removeLogo() {
+    logoRevision.current++; setLogoBusy(false); setLogoError('')
+    if (briefRef.current.logo) void commitBrief({ ...briefRef.current, logo: null }, 'preview')
   }
 
   async function generate() {
@@ -214,7 +254,7 @@ export function BriefWorkflow({ record, onSave, onHome, onLibrary, onNew }: {
         onBack={goToInput} onPreview={() => navigate('preview')} />
       break
     case 'preview':
-      screen = draft && <VisualPreview product={product} draft={draft} imageUrl={image?.url} imageUnavailable={image?.error} onEdit={goToEditor} />
+      screen = draft && <VisualPreview product={product} draft={draft} imageUrl={image?.url} imageUnavailable={image?.error} design={brief.design} onDesignChange={updateDesign} onAutoPalette={updateAutoPalette} designSaving={designSaves > 0} storageError={storageError} onEdit={goToEditor} logo={brief.logo} logoUrl={logo?.url} logoUnavailable={logo?.error} logoBusy={logoBusy} logoError={logoError} onLogoUpload={uploadLogo} onLogoRemove={removeLogo} />
       break
   }
 

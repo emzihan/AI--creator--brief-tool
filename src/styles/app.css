@@ -347,3 +347,56 @@
 
 .pdf-scroll.pdf-can-pan, .pdf-scroll.pdf-can-pan .pdf-links a { cursor: grab; }
 .pdf-scroll.pdf-is-panning, .pdf-scroll.pdf-is-panning .pdf-links a { cursor: grabbing; user-select: none; }
+
+/* Independent preview and design columns; closing controls restores full width. */
+.preview-design-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.preview-design-layout.is-design-open { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); }
+.preview-main { min-width: 0; }
+.preview-page .pdf-workspace { height: var(--preview-compact-height); }
+.preview-page:has(.is-design-open) .preview-actions { position: static; }
+.pdf-editor-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.pdf-canvas-area { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.pdf-update-status { padding: 5px 16px; min-height: 25px; font-size: 11px; color: var(--color-muted); }
+.pdf-render-error { padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.design-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--color-line); border-radius: 12px; background: white; }
+.design-panel-header, .design-panel-footer { padding: 16px 20px; flex-shrink: 0; }
+.design-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--color-line); }
+.design-panel-footer { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--color-line); }
+.design-panel-content { flex: 1; min-height: 0; padding: 20px; }
+.design-swatch-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.design-swatch-control { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; font-size: 11px; color: var(--color-muted); }
+button.design-swatch-control { cursor: pointer; border-radius: 8px; }
+.design-swatch-control:focus-visible { outline: 2px solid var(--color-teal); outline-offset: 4px; }
+.design-swatch { display: block; width: 100%; height: 56px; border: 1px solid var(--color-control); border-radius: 9px; }
+.design-swatch-control[aria-expanded=true] .design-swatch { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.design-base { background: #FFFFFF; }
+.design-color-editor { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px; border: 1px solid var(--color-line); border-radius: 9px; background: var(--color-background); }
+.design-picker { display: block; width: 40px; height: 40px; flex-shrink: 0; }
+.design-picker input { width: 100%; height: 100%; cursor: pointer; border: 0; background: transparent; padding: 0; }
+.design-hex { width: 100%; padding: 4px 0; color: var(--color-muted); font: 12px/18px monospace; border-bottom: 1px solid var(--color-line); outline: none; }
+.design-hex:focus { border-color: var(--color-teal); }
+.design-hex[aria-invalid=true] { border-color: var(--color-danger); }
+.design-add-color { margin-top: 10px; }
+.design-softness { margin-top: 24px; }
+@media (min-width: 901px) {
+  .is-design-open .preview-main { display: flex; flex-direction: column; min-height: 0; }
+  .is-design-open .preview-heading { flex-shrink: 0; }
+  .is-design-open .pdf-workspace { flex: 1; height: auto; min-height: 0; }
+  /* A width-driven reading area is spacious without tying the page to viewport height. */
+  .is-design-open .pdf-scroll { aspect-ratio: 6 / 5; flex: 1 0 auto; overscroll-behavior: auto; }
+  .is-design-open .design-panel { overflow: visible; }
+  .is-design-open .design-panel-content { flex: none; overflow: visible; }
+}
+@media (max-width: 900px) {
+  .preview-design-layout.is-design-open { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .design-panel-content { padding: 20px; }
+}
+
+.brand-logo-controls { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-line); }
+.brand-logo-upload { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 14px; padding: 18px 12px; border: 1px dashed var(--color-control); border-radius: 9px; background: #FAFBFC; font-size: 13px; cursor: pointer; }
+.brand-logo-upload:hover { border-color: var(--color-teal); }
+.brand-logo-upload:focus-visible { outline: 2px solid var(--color-teal); outline-offset: 3px; }
+.brand-logo-upload:disabled { opacity: .6; cursor: wait; }
+.brand-logo-saved { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.brand-logo-thumbnail { display: flex; align-items: center; justify-content: center; flex: 0 0 76px; height: 68px; padding: 6px; border: 1px solid var(--color-line); border-radius: 8px; background: #FAFBFC; }
+.brand-logo-thumbnail img { width: 100%; height: 100%; object-fit: contain; }

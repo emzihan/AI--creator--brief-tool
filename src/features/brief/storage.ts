@@ -1,3 +1,5 @@
+import { validLogoReference } from './assets.ts'
+import { validDesign } from './design.ts'
 import { initialBrief, type BriefScreen, type CurrentBrief } from './model.ts'
 
 const storageKey = 'creator-brief.current'
@@ -43,7 +45,7 @@ export function parseBriefSnapshot(raw: string | null): RestoreResult {
       && items(draft.talkingPoints, version === 1 ? ['text'] : ['sellingPoint', 'talkingPoint'])
       && items(draft.suggestions, ['title', 'description'])
       && (draft.suggestions as RecordValue[]).every(item => item.url === undefined || typeof item.url === 'string'))
-    if ((version !== 1 && version !== 2 && version !== 3) || !validProduct || !validDraft) return { ...fallback, blocked: true }
+    if ((version !== 1 && version !== 2 && version !== 3) || !validProduct || !validDraft || (brief.design !== undefined && !validDesign(brief.design)) || (brief.logo !== undefined && brief.logo !== null && !validLogoReference(brief.logo))) return { ...fallback, blocked: true }
     if (version === 1) {
       if (record(draft)) draft.talkingPoints = (draft.talkingPoints as { id: string; text: string }[]).map((item, index) => ({
         id: item.id, sellingPoint: 'Selling Point ' + String(index + 1).padStart(2, '0'), talkingPoint: item.text,

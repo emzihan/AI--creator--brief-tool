@@ -81,7 +81,7 @@ test('mobile PDF design measures real fonts, handles image states/brands/referen
       assert.equal(result.layout.elements.filter((element: { kind: string }) => element.kind === 'link').length, item.references)
       if (item.width) assert.equal(result.layout.imageState, item.transparent ? 'transparent' : 'opaque')
       else assert.equal(result.layout.imageState, 'none')
-      if (item.name === 'neutral-image') assert.equal(result.palette.fallback, true)
+      if (item.name === 'neutral-image') assert.equal(result.palette.fallback, false)
       const bytes = Buffer.from(result.base64, 'base64'), pdf = await PDFDocument.load(bytes)
       assert.equal(pdf.getPageCount(), 1); assert.equal(pdf.getPage(0).getWidth(), 540); assert.equal(pdf.getPage(0).getHeight(), 960)
       if (process.env.PDF_QA_DIR) { await mkdir(process.env.PDF_QA_DIR, { recursive: true }); await writeFile(process.env.PDF_QA_DIR + '/' + item.name + '.pdf', bytes) }

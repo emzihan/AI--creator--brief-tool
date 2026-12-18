@@ -1,3 +1,5 @@
+import { imageAssetIds } from './assets.ts'
+import { semanticDesign } from './design.ts'
 import { initialBrief, type CurrentBrief } from './model.ts'
 import { hasMeaningfulDraft } from './navigation.ts'
 import { parseBriefSnapshot, readCurrentBrief, removeImage } from './storage.ts'
@@ -62,20 +64,24 @@ export async function loadWorkspace(): Promise<Workspace> {
 }
 function currentWorkspace() { const raw = localStorage.getItem(workspaceKey); if (raw === null) throw new Error('The workspace was removed in another tab. Reload before saving.'); return parseWorkspace(raw) }
 export async function saveBrief(record: SavedBrief, expected: string | undefined): Promise<Workspace> {
-  return locked(() => {
+  return locked(async () => {
     const workspace = currentWorkspace()
     const previous = workspace.briefs.find(item => item.id === record.id)
     if (previous?.revision !== expected) throw new Error('This brief changed in another tab. Reload the workspace before saving to avoid overwriting it.')
     if (!previous && !hasMeaningfulDraft(record.brief)) return workspace
-    const changed = !previous || JSON.stringify(previous.brief) !== JSON.stringify(record.brief)
+    const serializedChanged = !previous || JSON.stringify(previous.brief) !== JSON.stringify(record.brief)
+    const semantic = (brief: CurrentBrief) => JSON.stringify({ ...brief, design: semanticDesign(brief.design) })
+    const changed = !previous || semantic(previous.brief) !== semantic(record.brief)
     const stage = validStage(record.brief, record.stage)
-    if (previous && !changed && stage === previous.stage) return workspace
+    if (previous && !serializedChanged && stage === previous.stage) return workspace
     const displayName = !previous || previous.displayName === previous.brief.product.name.trim() || previous.displayName === 'Untitled brief'
       ? record.brief.product.name.trim() || 'Untitled brief' : previous.displayName
     const next = { ...record, displayName, stage, modifiedAt: changed ? new Date(Math.max(Date.now(), previous ? Date.parse(previous.modifiedAt) + 1 : Date.parse(record.createdAt))).toISOString() : previous!.modifiedAt, revision: crypto.randomUUID() }
     workspace.briefs = previous ? workspace.briefs.map(item => item.id === record.id ? next : item) : [...workspace.briefs, next]
     workspace.revision = crypto.randomUUID()
-    return write(workspace)
+    const saved = write(workspace)
+    if (previous?.brief.logo?.id && previous.brief.logo.id !== record.brief.logo?.id) await cleanAssets([previous.brief.logo.id], saved)
+    return saved
   })
 }
 export async function duplicateBrief(id: string): Promise<{ workspace: Workspace; record: SavedBrief }> {
@@ -98,12 +104,18 @@ export async function deleteBrief(id: string, expected: string): Promise<Workspa
     if (!record || record.revision !== expected) throw new Error('This brief changed in another tab. Reload before deleting it.')
     workspace.briefs = workspace.briefs.filter(item => item.id !== id); workspace.revision = crypto.randomUUID()
     const saved = write(workspace)
-    const image = record.brief.product.image?.id
-    const legacy = readCurrentBrief()
-    // Retain blobs when recovery data is unreadable or still refers to them.
-    if (image && !saved.briefs.some(item => item.brief.product.image?.id === image) && !legacy.blocked && legacy.brief.product.image?.id !== image) {
-      await removeImage(image).catch(() => { /* Retaining an orphan is safer than rolling back a committed deletion. */ })
-    }
+    await cleanAssets(imageAssetIds(record.brief), saved)
     return saved
   })
+}
+
+async function cleanAssets(ids: string[], workspace: Workspace) {
+  const legacy = readCurrentBrief()
+  if (legacy.blocked) return
+  const referenced = new Set([...workspace.briefs.flatMap(record => imageAssetIds(record.brief)), ...imageAssetIds(legacy.brief)])
+  for (const id of new Set(ids)) if (!referenced.has(id)) await removeImage(id).catch(() => { /* Retaining an orphan is safer than deleting an owned image. */ })
+}
+/** Revision writes and reference checks share the workspace lock, including duplication. */
+export async function cleanupUnusedAssets(ids: string[]) {
+  await locked(() => cleanAssets(ids, currentWorkspace())).catch(() => { /* Invalid/recovery data must never trigger destructive cleanup. */ })
 }

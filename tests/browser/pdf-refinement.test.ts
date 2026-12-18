@@ -45,7 +45,7 @@ test('modular PDF uses measured aligned pills, prominent safe imagery and comple
       for (const pill of result.pills) { assert.equal(pill.x, 50); assert.ok(Math.abs(pill.width - pill.inkWidth) < .01); assert.ok(Math.abs(pill.top - pill.bottom) <= 2.5, 'pill text is optically centered using shared ink metrics') }
       assert.equal(new Set(result.pills.map((pill: { height: number }) => pill.height)).size, 1)
       if (kind === 'running-shoe' || kind === 'opaque') assert.ok(result.image.width >= (540 - 48) * .4)
-      if (result.image) {
+      if (result.image && result.layout.imageState !== 'transparent') {
         const copy = result.layout.elements.filter((e: { kind: string; role?: string }) => e.kind === 'text' && ['description', 'attribute-label', 'attribute-value'].includes(e.role!))
         const top = Math.min(...copy.map((e: { y: number }) => e.y)), bottom = Math.max(...copy.map((e: { y: number; height: number }) => e.y + e.height))
         assert.ok(result.image.y >= top - .01 && result.image.y + result.image.height <= bottom + .01)

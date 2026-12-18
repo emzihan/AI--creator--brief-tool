@@ -1,3 +1,5 @@
+import type { BriefDesign } from './design.ts'
+
 export const briefFormat = 'TikTok · 15–30 seconds'
 
 export interface ImageReference {
@@ -56,6 +58,8 @@ export interface CurrentBrief {
   version: 3
   product: ProductInput
   draft: BriefDraft | null
+  design?: BriefDesign
+  logo?: ImageReference | null
 }
 
 export const initialBrief: CurrentBrief = {

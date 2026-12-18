@@ -26,9 +26,10 @@ export function PdfViewer({ artifact, zoom, onZoom, name, onReady, onError }: {
   }, [])
   const [links, setLinks] = useState<Link[]>([])
   const [rendered, setRendered] = useState(false)
+  const [displayedUrl, setDisplayedUrl] = useState('')
   useEffect(() => {
     let active = true
-    setLinks([]); setRendered(false)
+    setRendered(false)
     // PDF.js transfers its input buffer to the worker. Keep the export bytes intact.
     const task = getDocument({ data: artifact.bytes.slice() })
     let render: RenderTask | undefined
@@ -40,14 +41,14 @@ export function PdfViewer({ artifact, zoom, onZoom, name, onReady, onError }: {
       const viewport = page.getViewport({ scale: 1 })
       const ratio = viewport.width / viewport.height
       if (Math.abs(ratio - 9 / 16) > .001) throw new Error('The PDF page dimensions are invalid.')
-      const element = canvas.current!
+      const element = document.createElement('canvas')
       const display = page.getViewport({ scale: 2 })
       element.width = Math.ceil(display.width); element.height = Math.ceil(display.height)
       render = page.render({ canvas: element, viewport: display })
       await render.promise
       const annotations = await page.getAnnotations({ intent: 'display' })
       if (!active) return
-      setLinks(annotations.flatMap(annotation => {
+      const nextLinks = annotations.flatMap(annotation => {
         if (annotation.subtype !== 'Link' || !annotation.url || !Array.isArray(annotation.rect)) return []
         let url: URL
         try { url = new URL(annotation.url) } catch { return [] }
@@ -57,16 +58,22 @@ export function PdfViewer({ artifact, zoom, onZoom, name, onReady, onError }: {
         return [{ href: url.href, left: Math.min(x1, x2) / viewport.width * 100,
           top: Math.min(y1, y2) / viewport.height * 100, width: Math.abs(x2 - x1) / viewport.width * 100,
           height: Math.abs(y2 - y1) / viewport.height * 100 }]
-      }))
+      })
+      const visible = canvas.current!
+      const output = visible.getContext('2d')
+      if (!output) throw new Error('The PDF canvas is unavailable.')
+      if (visible.width !== element.width || visible.height !== element.height) { visible.width = element.width; visible.height = element.height }
+      output.drawImage(element, 0, 0)
+      setLinks(nextLinks); setDisplayedUrl(artifact.url)
       setRendered(true); onReady(artifact.url)
     }).catch(() => { if (active) onError(artifact.url, 'The PDF viewer couldn’t display this brief. Please retry.') })
     return () => { active = false; render?.cancel(); void task.destroy().catch(() => {}) }
   }, [artifact, onReady, onError])
   const width = zoom === 'page' ? Math.min(available.width, available.height * artifact.width / artifact.height) : zoom === 'width' ? available.width : artifact.width * zoom
   usePdfNavigation(paper, width, artifact.width, onZoom)
-  return <div ref={paper} className="pdf-paper" data-zoom={zoom} data-pdf-url={artifact.url} data-rendered={rendered} style={{ width: width + 'px', aspectRatio: artifact.width / artifact.height }}>
+  return <div ref={paper} className="pdf-paper" data-zoom={zoom} data-pdf-url={displayedUrl || artifact.url} data-rendered={rendered} style={{ width: width + 'px', aspectRatio: artifact.width / artifact.height }}>
     <canvas ref={canvas} role="img" aria-label={'Creator brief PDF for ' + name + '. Page 1 of ' + artifact.pageCount} className="block w-full" />
-    {rendered && <div className="pdf-links" aria-label="PDF reference links">{links.map((link, index) => <a key={index} href={link.href} target="_blank" rel="noopener noreferrer"
+    {displayedUrl && <div className="pdf-links" aria-label="PDF reference links">{links.map((link, index) => <a key={index} href={link.href} target="_blank" rel="noopener noreferrer"
       aria-label={'Open reference video ' + String(index + 1).padStart(2, '0') + ' in a new tab'}
       style={{ position: 'absolute', left: link.left + '%', top: link.top + '%', width: link.width + '%', height: link.height + '%' }} />)}</div>}
   </div>
