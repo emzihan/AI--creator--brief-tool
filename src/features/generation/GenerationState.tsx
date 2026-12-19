@@ -1,3 +1,4 @@
+import { shootingTipCards } from '../brief/shootingTips'
 import { AbstractBrief } from '../../components/AbstractBrief'
 import { Button, Heading, Page, Panel } from '../../components/ui'
 import { type ProductInput } from '../brief/model'
@@ -16,7 +17,7 @@ export function GenerationFailure({ product, onRetry, onBack, message }: { messa
   const fields = [
     ['Brand Name', product.brandName], ['Product Name', product.name], ['Product Description', product.description],
     ['Product Image', product.image?.name ?? 'No image selected'], ['Selling Point Keywords', product.keywords],
-    ['Reference Video URLs', product.referenceUrls.filter(url => url.trim()).join('\n')],
+    ['Shooting Tips', shootingTipCards(product).map(card => [card.url, card.instruction].filter(Boolean).join('\n')).join('\n\n')],
     ['Hashtags', product.hashtags], ['Price', product.price], ['Color', product.color], ['Size', product.size], ['Colors/Sizes (legacy)', product.variants],
   ]
   return <Page className="max-w-[480px] py-10">

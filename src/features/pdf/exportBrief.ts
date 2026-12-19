@@ -1,7 +1,7 @@
 import { prepareLogoImage } from './logo'
 import { PDFDocument, PDFName, PDFString, rgb } from 'pdf-lib'
 import type { BriefDraft, ProductInput } from '../brief/model'
-import { referenceError } from '../brief/validation'
+import { checkedShootingReferences } from '../brief/shootingTips'
 import { buildBriefLayout, type ColorRole } from './layout'
 import { createProductPalette } from './palette'
 import type { BriefDesign } from '../brief/design'
@@ -18,11 +18,7 @@ export async function generateBriefPdf(product: ProductInput, draft: BriefDraft,
   const context = canvas.getContext('2d')
   if (!context) throw new Error('PDF drawing is unavailable in this browser.')
   const ctx = context
-  const supplied = product.referenceUrls.flatMap((value, index) => {
-    const url = value.trim()
-    return url && !referenceError(url) ? [{ title: 'Reference Video ' + String(index + 1).padStart(2, '0'), description: '', url }] : []
-  })
-  const references = supplied.length ? supplied : draft.suggestions.map(ref => ({ title: ref.title, description: ref.description }))
+  const references = checkedShootingReferences(product, draft)
   const pdf = await PDFDocument.create(); pdf.setTitle(product.name + ' — Creator Brief')
   const sans: FontSpec = { family: 'sans', size: 17, weight: 400 }, bold: FontSpec = { ...sans, weight: 700 }, serif: FontSpec = { ...bold, family: 'serif' }
   const fonts = await nativeFonts(pdf, [

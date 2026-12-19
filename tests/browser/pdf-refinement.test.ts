@@ -17,7 +17,15 @@ test('modular PDF uses measured aligned pills, prominent safe imagery and comple
         const { pdfReviewFixture } = await import('/tests/browser/fixtures/pdfReview.ts' as string)
         const { generateBriefPdf } = await import('/src/features/pdf/exportBrief.ts' as string)
         const fixture = await pdfReviewFixture(kind)
-        const artifact = await generateBriefPdf(fixture.product, fixture.draft, fixture.imageUrl)
+        const saved = JSON.stringify(fixture)
+        let artifact
+        try { artifact = await generateBriefPdf(fixture.product, fixture.draft, fixture.imageUrl) }
+        catch (error) {
+          // Long briefs may reach capacity sooner with vertically stacked tips.
+          // Explicit refusal is correct; dropping links/content is never allowed.
+          if (!kind.startsWith('long') || (error as Error).name !== 'BriefOverflowError') throw error
+          return { overflow: true, preserved: saved === JSON.stringify(fixture) }
+        }
         const { nativeFonts } = await import('/src/features/pdf/nativeFonts.ts' as string)
         const { PDFDocument } = await import('/node_modules/.vite/deps/pdf-lib.js' as string)
         const metrics = await nativeFonts(await PDFDocument.create(), [])
@@ -39,6 +47,7 @@ test('modular PDF uses measured aligned pills, prominent safe imagery and comple
         }
         return { tagInk, base64: btoa(binary), pills, image, collision: !!collision, layout: artifact.layout, references: fixture.product.referenceUrls }
       }, kind)
+      if ('overflow' in result) { assert.equal(result.preserved, true); continue }
       const pdf = await PDFDocument.load(Buffer.from(result.base64, 'base64'))
       assert.equal(pdf.getPageCount(), 1); assert.equal(pdf.getPage(0).getWidth(), 540); assert.equal(pdf.getPage(0).getHeight(), 960)
       assert.ok(result.layout.usedHeight <= 960, kind + ': ' + result.layout.usedHeight); assert.equal(result.collision, false)

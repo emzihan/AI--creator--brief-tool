@@ -1,3 +1,4 @@
+import { shootingReferences } from '../features/brief/shootingTips'
 import type { BrandLogoControlsProps } from '../features/pdf/BrandLogoControls'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Toast } from '../components/Toast'
@@ -128,7 +129,7 @@ export function VisualPreview({ product, draft, imageUrl, imageUnavailable, desi
       {[product.price, product.color, product.size, product.variants].filter(Boolean).map((value, index) => <p key={index}>{value}</p>)}
       <h3>Hooks</h3>{draft.hooks.map(item => <p key={item.id}>{item.text}</p>)}
       <h3>Selling Points and Talking Points</h3>{draft.talkingPoints.map(item => <div key={item.id}><h4>{item.sellingPoint}</h4><p>{item.talkingPoint}</p></div>)}
-      {!product.referenceUrls.some(url => url.trim()) && draft.suggestions.map(item => <p key={item.id}>{item.title}: {item.description}</p>)}
+      {shootingReferences(product, draft).length > 0 && <section aria-label="Shooting Tips"><h3>Shooting Tips</h3>{shootingReferences(product, draft).map(item => <p key={item.id}>{item.title}{item.title && item.description ? ': ' : ''}{item.description}</p>)}</section>}
       <h3>Hashtags</h3><p>{product.hashtags}</p>
     </div>
     {downloadError && <p role="alert" className="mt-4 text-sm text-danger">{downloadError}</p>}

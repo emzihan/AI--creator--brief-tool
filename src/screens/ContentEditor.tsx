@@ -1,3 +1,5 @@
+import { ShootingTipFields } from '../components/ShootingTipFields'
+import { shootingTipCards, blankShootingTip, withShootingTips } from '../features/brief/shootingTips'
 import { EditableUnit } from '../features/brief/EditableUnit'
 import { useState } from 'react'
 import { ReferenceCard } from '../components/ReferenceCard'
@@ -12,17 +14,17 @@ export function ContentEditor({ product, draft, onProductChange, onHookChange, o
   onPairChange: (id: string, changes: Partial<Pick<SellingPointPair, 'sellingPoint' | 'talkingPoint'>>) => void; onRegenerate: (group: ItemGroup, id: string) => void
   onBack: () => void; onPreview: () => void
 }) {
-  const validLinks = creativeReferences(product, draft).filter(reference => reference.url && !referenceError(reference.url))
-  const references = validLinks.length ? validLinks : draft.suggestions
-  const [editingLinks, setEditingLinks] = useState(() => product.referenceUrls.some(url => Boolean(referenceError(url))))
-  const [links, setLinks] = useState(product.referenceUrls)
-  const [linksSaved, setLinksSaved] = useState(false)
-  const invalidSavedLinks = product.referenceUrls.some(url => referenceError(url))
-  function editLinks() { setLinks([...product.referenceUrls]); setLinksSaved(false); setEditingLinks(true) }
+  const savedTips = shootingTipCards(product, draft)
+  const references = creativeReferences(product, draft)
+  const [editingTips, setEditingTips] = useState(() => savedTips.some(card => Boolean(referenceError(card.url))))
+  const [tips, setTips] = useState(savedTips)
+  const [tipsSaved, setTipsSaved] = useState(false)
+  const invalidSavedTips = savedTips.some(card => referenceError(card.url))
+  function editTips() { setTips(savedTips.length ? savedTips : [blankShootingTip()]); setTipsSaved(false); setEditingTips(true) }
   function preview() {
-    if (invalidSavedLinks) {
-      editLinks()
-      requestAnimationFrame(() => document.getElementById('reference-video-' + product.referenceUrls.findIndex(url => referenceError(url)))?.focus())
+    if (invalidSavedTips) {
+      editTips()
+      requestAnimationFrame(() => document.getElementById('editor-tip-' + savedTips.find(card => referenceError(card.url))!.id)?.focus())
     } else onPreview()
   }
   return <Page className="max-w-[860px] py-10">
@@ -59,27 +61,24 @@ export function ContentEditor({ product, draft, onProductChange, onHookChange, o
           onSave={(talkingPoint, sellingPoint) => onPairChange(item.id, { talkingPoint, sellingPoint })}
           onRegenerate={() => onRegenerate('talkingPoints', item.id)} />)}
       </section>
-      <section className="grid gap-4" aria-label="Creative references">
-        <div className="flex flex-wrap items-center justify-between gap-3"><SectionTitle>{validLinks.length ? 'Reference Videos' : 'Mock Shooting Suggestions'}</SectionTitle>
-          {!editingLinks && <Button small variant="tertiary" id="edit-reference-links" onClick={editLinks}>Edit Links</Button>}
+      <section className="grid gap-4" aria-label="Shooting Tips">
+        <div className="flex flex-wrap items-center justify-between gap-3"><SectionTitle>Shooting Tips</SectionTitle>
+          {!editingTips && <Button small variant="tertiary" id="edit-shooting-tips" onClick={editTips}>Edit Shooting Tips</Button>}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">{references.map(reference => <ReferenceCard videoCard key={reference.id} reference={reference} />)}</div>
-        {invalidSavedLinks && !editingLinks && <p role="alert" className="text-sm text-danger">A saved link needs attention. Edit Links to correct or remove it.</p>}
-        {editingLinks && <div role="group" aria-label="Edit reference links" data-unsaved={JSON.stringify(links) !== JSON.stringify(product.referenceUrls) ? true : undefined} className="ui-panel grid gap-4 p-5 sm:p-6">
-          {links.map((url, index) => <div key={index} className="flex items-start gap-2">
-            <div className="min-w-0 flex-1"><Field label={'Reference Video URL ' + String(index + 1).padStart(2, '0')}
-              id={'reference-video-' + index} type="url" value={url} onChange={value => setLinks(current => current.map((entry, position) => position === index ? value : entry))} error={referenceError(url)} /></div>
-            <Button small variant="tertiary" className="mt-6" aria-label={'Remove reference URL ' + (index + 1)} onClick={() => setLinks(current => current.filter((_, position) => position !== index))}>Remove</Button>
-          </div>)}
-          <div><Button small variant="tertiary" onClick={() => setLinks(current => [...current, ''])}>Add Reference URL</Button></div>
+        {!editingTips && <div className="grid gap-3">{references.map(reference => <ReferenceCard videoCard key={reference.id} reference={reference} />)}</div>}
+        {!editingTips && !references.length && <p className="text-sm text-muted">No Shooting Tips added. Add your own filming instructions or reference links.</p>}
+        {editingTips && <div role="group" aria-label="Edit Shooting Tips" data-unsaved={JSON.stringify(tips) !== JSON.stringify(savedTips) ? true : undefined} className="ui-panel grid gap-4 p-5 sm:p-6">
+          <ShootingTipFields cards={tips} onChange={setTips} prefix="editor-tip" showErrors />
           <div className="flex gap-3"><Button small primary onClick={() => {
-            const invalid = links.findIndex(url => referenceError(url))
-            if (invalid !== -1) { document.getElementById('reference-video-' + invalid)?.focus(); return }
-            onProductChange({ ...product, referenceUrls: [...links] }); setEditingLinks(false); setLinksSaved(true)
-            requestAnimationFrame(() => document.getElementById('edit-reference-links')?.focus({ preventScroll: true }))
-          }}>Save Links</Button><Button small onClick={() => { setLinks([...product.referenceUrls]); setEditingLinks(false); requestAnimationFrame(() => document.getElementById('edit-reference-links')?.focus({ preventScroll: true })) }}>Cancel</Button></div>
+            const invalid = tips.find(card => referenceError(card.url))
+            if (invalid) { document.getElementById('editor-tip-' + invalid.id)?.focus(); return }
+            onProductChange(withShootingTips(product, tips)); setEditingTips(false); setTipsSaved(true)
+            requestAnimationFrame(() => document.getElementById('edit-shooting-tips')?.focus({ preventScroll: true }))
+          }}>Save Shooting Tips</Button><Button small onClick={() => { setTips(savedTips); setEditingTips(false); requestAnimationFrame(() => document.getElementById('edit-shooting-tips')?.focus({ preventScroll: true })) }}>Cancel</Button></div>
         </div>}
-        {linksSaved && <p role="status" className="text-xs text-teal">✓ Links saved</p>}
+        {tipsSaved && (persistenceError
+          ? <p role="alert" className="text-xs text-danger">Shooting Tips are in this tab but could not be saved to browser storage. Use Retry Save above.</p>
+          : <p role="status" className="text-xs text-teal">✓ Shooting Tips saved</p>)}
       </section>
     </div>
     <Actions divided><Button onClick={onBack}>← Back to Input</Button><Button primary onClick={preview}>Preview Brief →</Button></Actions>

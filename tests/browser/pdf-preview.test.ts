@@ -28,7 +28,7 @@ test('actual PDF preview reuses bytes, preserves annotations/images, invalidates
     await field('Product Description *').fill(product.description)
     await field('Selling Points *').fill(product.keywords)
     const referenceUrl = 'https://www.tiktok.com/@example/video/456'
-    await field('Reference Video URL 1 (optional)').fill(referenceUrl)
+    await field('Reference Video URL (Optional)').fill(referenceUrl)
     const imageData = await page.evaluate(() => {
       const canvas = document.createElement('canvas'); canvas.width = 200; canvas.height = 80
       const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#a32244'; ctx.fillRect(0, 0, 200, 80)

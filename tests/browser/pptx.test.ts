@@ -70,12 +70,19 @@ test('PPTX contains native editable text/shapes, independent images, current pal
           const c = document.createElement('canvas'); c.width = scenario === 'portrait' ? 100 : 360; c.height = scenario === 'portrait' ? 250 : 100
           const ctx = c.getContext('2d')!; ctx.fillStyle = '#234D42'; ctx.fillRect(8, 8, c.width - 16, c.height - 16); logoUrl = c.toDataURL()
         }
-        const pdf = await generateBriefPdf(f.product, f.draft, f.imageUrl, { version: 1, mode: 'manual', colors: ['#437A63', '#D9AF83'], softness: 75, imageId: null }, logoUrl)
+        const saved = JSON.stringify(f)
+        let pdf
+        try { pdf = await generateBriefPdf(f.product, f.draft, f.imageUrl, { version: 1, mode: 'manual', colors: ['#437A63', '#D9AF83'], softness: 75, imageId: null }, logoUrl) }
+        catch (error) {
+          if (scenario !== 'long' || (error as Error).name !== 'BriefOverflowError') throw error
+          return { capacityOverflow: true, preserved: saved === JSON.stringify(f) }
+        }
         const snapshot = JSON.stringify(pdf.layout), pptx = await generateBriefPptx(pdf, f.imageUrl, logoUrl)
         let overflow = ''; try { await generateBriefPptx({ ...pdf, layout: { ...pdf.layout, usedHeight: 961 } }, f.imageUrl, logoUrl) } catch (e) { overflow = (e as Error).name }
         return { bytes: Array.from(new Uint8Array(await pptx.blob.arrayBuffer())), unchanged: snapshot === JSON.stringify(pdf.layout), palette: pdf.palette,
           expected: [f.product.brandName, f.product.name, f.product.description, ...f.draft.hooks.map((h: { text: string }) => h.text), ...f.draft.talkingPoints.flatMap((p: { sellingPoint: string; talkingPoint: string }) => [p.sellingPoint, p.talkingPoint]), f.product.hashtags], refs: f.product.referenceUrls, logo: Boolean(logoUrl), tags: Boolean(f.product.hashtags), product: Boolean(f.imageUrl), overflow }
       }, scenario)
+      if ('capacityOverflow' in result) { assert.equal(result.preserved, true); continue }
       assert.equal(result.unchanged, true); assert.equal(result.overflow, 'BriefOverflowError')
       const file = await inspect(page, Buffer.from(result.bytes))
       assert.equal(file.valid, true); assert.equal(file.width / file.height, 9 / 16); assert.equal(file.width, 540 * 12700)

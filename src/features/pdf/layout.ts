@@ -1,3 +1,4 @@
+import { measureShootingTips } from './shootingTipLayout.ts'
 import type { BriefDraft, ProductInput } from '../brief/model.ts'
 import type { Bounds, ImageGeometry } from './productImage.ts'
 import { containedImage } from './productImage.ts'
@@ -16,7 +17,7 @@ export type LayoutElement = TextElement
   | (Bounds & { kind: 'link'; url: string })
 export interface BriefLayout { page: { width: number; height: number; margin: number; format: string }; elements: LayoutElement[]; bodySize: number; spacing: number; usedHeight: number; imageState: 'transparent' | 'opaque' | 'none'; imagePlacement: 'side' | 'stacked' | 'none'; overlap: boolean }
 export class BriefOverflowError extends Error {
-  constructor() { super('This brief contains too much content for a readable single-page 9:16 export. Shorten the product title, description, hooks, talking points, references, or brand requirements, then try again. Your saved content has not been changed.'); this.name = 'BriefOverflowError' }
+  constructor() { super('This brief contains too much content for a readable single-page 9:16 export. Shorten the product title, description, hooks, talking points, Shooting Tips, or brand requirements, then try again. Your saved content has not been changed.'); this.name = 'BriefOverflowError' }
 }
 export function semanticIcon(value: string): SemanticIcon | undefined {
   if (/\b(?:not|no|without)\b|不|非|无|未/iu.test(value)) return
@@ -36,6 +37,9 @@ const profiles: Profile[] = [
   { body: 13, gap: 6, pad: 11 },
   { body: 12.5, gap: 6, pad: 10 },
 ]
+// PowerPoint stores font sizes in hundredths of a point; measure the same
+// rounded values for both exports, with the established readable lower bound.
+const bodyTypeSize = (base: number) => Math.max(12.5, Math.round(base * 92) / 100)
 export type MeasureInk = (value: string, font: FontSpec) => { ascent: number; descent: number }
 export function buildBriefLayout(measure: MeasureText, product: ProductInput, draft: BriefDraft, image?: ImageGeometry, references: Reference[] = [], ink: MeasureInk = (_value, font) => ({ ascent: font.size * .8, descent: font.size * .2 }), logo?: ImageGeometry): BriefLayout {
   const { width: pageWidth, height: pageHeight, margin } = MOBILE_PAGE
@@ -46,7 +50,7 @@ export function buildBriefLayout(measure: MeasureText, product: ProductInput, dr
     let imageElement: (Bounds & { kind: 'image' }) | undefined
     let overlapsHook = false
     let infoBottom = 0
-    const body = profile.body, innerX = margin + 16, innerWidth = full - 32
+    const body = bodyTypeSize(profile.body), innerX = margin + 16, innerWidth = full - 32
     const headingFont: FontSpec = { family: 'sans', size: 14, weight: 700 }
     // Section headings and the connected Hashtags label share typography and height.
     const headingInk = ink('Hook Ideas Selling & Talking Points', headingFont)
@@ -174,43 +178,35 @@ export function buildBriefLayout(measure: MeasureText, product: ProductInput, dr
       draft.talkingPoints.forEach((pair, index) => {
         const symbol = semanticIcon(pair.sellingPoint) ?? 'check'
         elements.push({ kind: 'icon', symbol, x: innerX, y: y + 1, width: 20, height: 20, color: 'primary' })
-        const h = text(pair.sellingPoint, innerX + 27, y, innerWidth - 27, body + 1, 700, 'ink', 'selling-point')
+        const h = text(pair.sellingPoint, innerX + 27, y, innerWidth - 27, bodyTypeSize(profile.body + 1), 700, 'ink', 'selling-point')
         y += h + 3 + text(pair.talkingPoint, innerX + 27, y + h + 3, innerWidth - 27, body, 400, 'ink', 'talking-point')
         if (index < draft.talkingPoints.length - 1) y += profile.gap
       })
     })
-    if (references.length) {
+    const tips = references.filter(ref => ref.url?.trim() || ref.description.trim())
+    if (tips.length) {
       const start = y
       y += profile.pad
-      const label = references.some(ref => ref.url) ? 'Reference Videos' : 'Mock Shooting Suggestions'
-      const font = headingFont, heading = wrapText(measure, label, innerWidth, font)
-      // Heading is centered directly on the section surface, never in a pill.
-      for (const line of heading.lines) { centered(line, innerX, y, innerWidth, 20, font, 'primary', 'reference-heading'); y += 20 }
+      const heading = wrapText(measure, 'Shooting Tips', innerWidth, headingFont)
+      for (const line of heading.lines) { centered(line, innerX, y, innerWidth, 20, headingFont, 'primary', 'reference-heading'); y += 20 }
       y += profile.gap
-      const linked = references.every(ref => ref.url)
-      const columns = linked ? Math.min(3, references.length) : Math.min(2, references.length)
-      const gap = 8, pad = 10, cardWidth = (innerWidth - gap * (columns - 1)) / columns
-      for (let index = 0; index < references.length; index += columns) {
-        const refs = references.slice(index, index + columns)
-        const single = linked && references.length === 1
-        const font: FontSpec = { family: 'sans', size: linked ? columns >= 3 ? 12.5 : 14 : Math.max(11.5, body - 1), weight: 700 }
-        const cards = refs.map(ref => ({ ref, title: wrapText(measure, ref.title, cardWidth - pad * 2 - (single ? 64 : 0), font), detail: ref.url ? undefined : wrapText(measure, ref.description, cardWidth - pad * 2, { ...font, weight: 400 }) }))
-        const height = Math.max(...cards.map(card => card.ref.url ? single ? Math.max(42, card.title.height + 16) : card.title.height + 43 : card.title.height + 6 + card.detail!.height + pad * 2))
-        cards.forEach(({ ref, title }, column) => {
-          const x = innerX + column * (cardWidth + gap)
-          elements.push({ kind: 'shape', x, y, width: cardWidth, height, fill: 'white', radius: 12 })
-          if (ref.url) {
-            elements.push({ kind: 'icon', symbol: 'play', x: single ? x + 14 : x + (cardWidth - 18) / 2, y: single ? y + (height - 18) / 2 : y + 10, width: 18, height: 18, color: 'primary' })
-            const titleY = single ? y + (height - title.height) / 2 : y + 32
-            title.lines.forEach((line, lineIndex) => centered(line, single ? x + 42 : x + pad, titleY + lineIndex * title.lineHeight, single ? cardWidth - 78 : cardWidth - pad * 2, title.lineHeight, font, 'ink', 'reference-title'))
-            elements.push({ kind: 'icon', symbol: 'external', x: x + cardWidth - 22, y: single ? y + (height - 12) / 2 : y + 9, width: 12, height: 12, color: 'primary' })
-            elements.push({ kind: 'link', x, y, width: cardWidth, height, url: ref.url })
-          } else {
-            text(ref.title, x + pad, y + pad, cardWidth - pad * 2, font.size, 700, 'ink', 'reference-title')
-            text(ref.description, x + pad, y + pad + title.height + 6, cardWidth - pad * 2, font.size, 400, 'ink', 'reference-detail')
+      const font: FontSpec = { family: 'sans', size: bodyTypeSize(Math.min(profile.body, 14)), weight: 700 }
+      const { rows, gap, pad } = measureShootingTips(measure, tips, innerWidth, font)
+      for (const row of rows) {
+        let x = innerX
+        for (const { ref, title, detail, headerHeight, width: cardWidth } of row.cards) {
+          elements.push({ kind: 'shape', role: 'shooting-tip-card', x, y, width: cardWidth, height: row.height, fill: 'white', radius: 12 })
+          if (ref.url && title) {
+            elements.push({ kind: 'icon', symbol: 'play', x: x + pad, y: y + (headerHeight - 14) / 2, width: 14, height: 14, color: 'primary' })
+            const titleY = y + (headerHeight - title.height) / 2
+            title.lines.forEach((line, index) => centered(line, x + pad + 17, titleY + index * title.lineHeight, cardWidth - pad * 2 - 34, title.lineHeight, font, 'ink', 'reference-title'))
+            elements.push({ kind: 'icon', symbol: 'external', x: x + cardWidth - pad - 12, y: y + (headerHeight - 12) / 2, width: 12, height: 12, color: 'primary' })
+            elements.push({ kind: 'link', x, y, width: cardWidth, height: headerHeight, url: ref.url })
           }
-        })
-        y += height + gap
+          if (detail) elements.push({ kind: 'text', role: 'reference-detail', x: x + pad, y: y + headerHeight + (title ? 4 : pad), width: cardWidth - pad * 2, height: detail.height, run: detail, color: 'ink' })
+          x += cardWidth + gap
+        }
+        y += row.height + gap
       }
       y += profile.pad - gap + spread
       backgrounds.push({ kind: 'shape', x: margin, y: start, width: full, height: y - start, fill: 'referenceSurface', radius: 20 })
@@ -218,7 +214,7 @@ export function buildBriefLayout(measure: MeasureText, product: ProductInput, dr
     }
     // Footer uses only the space its saved hashtags/logo need. Branding never
     // changes the product header, and the fitting profiles include this height.
-    const logoMaxHeight = Math.max(pillHeight * 2, body * 3)
+    const logoMaxHeight = Math.max(pillHeight * 2, profile.body * 3)
     const logoWidth = logo ? Math.min(full * .22, logo.width / logo.height * logoMaxHeight) : 0
     const logoHeight = logo ? logoWidth * logo.height / logo.width : 0
     const hashtagWidth = logo ? full - logoWidth - 12 : full
@@ -226,7 +222,7 @@ export function buildBriefLayout(measure: MeasureText, product: ProductInput, dr
     if (product.hashtags.trim()) {
       const labelWidth = measure('Hashtags', headingFont) + 20
       const valueX = margin + labelWidth + 10, available = margin + hashtagWidth - 10 - valueX
-      const run = wrapText(measure, product.hashtags, available, { family: 'sans', size: body, weight: 400 })
+      const run = wrapText(measure, product.hashtags, available, { family: 'sans', size: profile.body, weight: 400 })
       const single = run.lines.length === 1
       const height = single ? pillHeight : Math.max(pillHeight, run.height + 12)
       tagHeight = height

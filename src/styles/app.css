@@ -420,3 +420,5 @@ button.design-swatch-control { cursor: pointer; border-radius: 8px; }
   .preview-export-buttons { flex: 1 0 100%; }
   .preview-export-buttons > button { flex: 1; }
 }
+
+.shooting-tip-fields textarea { min-height: 80px; }

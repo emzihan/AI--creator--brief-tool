@@ -1,3 +1,4 @@
+import { shootingTipCards, validShootingTips, nonemptyTips } from './shootingTips.ts'
 import { validLogoReference } from './assets.ts'
 import { validDesign } from './design.ts'
 import { initialBrief, type BriefScreen, type CurrentBrief } from './model.ts'
@@ -38,6 +39,7 @@ export function parseBriefSnapshot(raw: string | null): RestoreResult {
       && (typeof product.keywords === 'string' || product.keywords === undefined)
       && ['price', 'color', 'size'].every(key => typeof product[key] === 'string' || (version !== 3 && product[key] === undefined))
       && strings(product.referenceUrls)
+      && (product.shootingTips === undefined || validShootingTips(product.shootingTips))
       && (image === null || (record(image) && typeof image.id === 'string' && image.id.trim().length > 0
         && ['name', 'type'].every(key => typeof image[key] === 'string')))
     const validDraft = draft === null || (record(draft) && typeof draft.source === 'string'
@@ -58,6 +60,9 @@ export function parseBriefSnapshot(raw: string | null): RestoreResult {
     // Missing legacy input remains empty; generated titles are never promoted to user requirements.
     if (record(product) && product.keywords === undefined) product.keywords = ''
     if (record(product) && product.brandName === undefined) product.brandName = ''
+    if (record(product)) product.shootingTips = product.shootingTips === undefined
+      ? shootingTipCards(product as unknown as CurrentBrief['product'], draft as unknown as CurrentBrief['draft'])
+      : nonemptyTips(product.shootingTips as import('./model.ts').ShootingTip[])
     const screen = saved.screen
     return {
       brief: brief as unknown as CurrentBrief,

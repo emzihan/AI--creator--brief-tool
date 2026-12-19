@@ -68,6 +68,11 @@ export async function saveBrief(record: SavedBrief, expected: string | undefined
     const workspace = currentWorkspace()
     const previous = workspace.briefs.find(item => item.id === record.id)
     if (previous?.revision !== expected) throw new Error('This brief changed in another tab. Reload the workspace before saving to avoid overwriting it.')
+    // Compare canonical snapshots on both sides. Adding the optional cards field
+    // during migration is not a user edit, including on preview-only saves.
+    const restored = parseBriefSnapshot(JSON.stringify({ brief: record.brief, screen: record.stage }))
+    if (restored.blocked) throw new Error('This brief is invalid. The original workspace is preserved.')
+    record = { ...record, brief: restored.brief }
     if (!previous && !hasMeaningfulDraft(record.brief)) return workspace
     const serializedChanged = !previous || JSON.stringify(previous.brief) !== JSON.stringify(record.brief)
     const semantic = (brief: CurrentBrief) => JSON.stringify({ ...brief, design: semanticDesign(brief.design) })

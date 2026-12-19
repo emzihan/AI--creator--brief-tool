@@ -49,7 +49,7 @@ test('native PDF text extracts in reading order, embeds fonts, supports English/
           textOperators: ops.fnArray.filter((op: number) => op === OPS.showText).length,
           links: annotations.filter((a: { subtype: string }) => a.subtype === 'Link').map((a: { url: string }) => a.url),
           styles: Object.keys(content.styles).length, expected: [f.product.brandName, f.product.name, f.product.description, f.product.price, f.product.color, f.product.size,
-            'Hook Ideas', ...f.draft.hooks.map((h: { text: string }) => h.text), 'Selling & Talking Points', ...f.draft.talkingPoints.flatMap((p: { sellingPoint: string; talkingPoint: string }) => [p.sellingPoint, p.talkingPoint]), 'Reference Videos', 'Reference Video 01', 'Reference Video 02', 'Reference Video 03', 'Hashtags', f.product.hashtags] })
+            'Hook Ideas', ...f.draft.hooks.map((h: { text: string }) => h.text), 'Selling & Talking Points', ...f.draft.talkingPoints.flatMap((p: { sellingPoint: string; talkingPoint: string }) => [p.sellingPoint, p.talkingPoint]), 'Shooting Tips', 'Video 01', 'Video 02', 'Video 03', 'Hashtags', f.product.hashtags] })
         await document.cleanup()
       }
       const f = await pdfReviewFixture('running-shoe'); f.product.name = 'Unsupported 🛸'

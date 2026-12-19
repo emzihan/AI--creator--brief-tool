@@ -10,6 +10,18 @@ Object.defineProperty(navigator, 'locks', { value: { request: async (_: string, 
 function reset() { values.clear(); fail = false }
 function populated() { const record = newBrief(); record.brief.product.name = 'Product'; record.brief.product.description = 'A supplied product'; record.brief.product.keywords = 'Feature'; return record }
 
+test('Shooting Tips migration and preview-only normalization never count as content edits', async () => {
+  reset(); await loadWorkspace()
+  const rawRecord = populated()
+  rawRecord.brief.product.referenceUrls = ['https://example.com/video/1']
+  const first = (await saveBrief(rawRecord, undefined)).briefs[0]
+  assert.equal(first.brief.product.shootingTips?.[0].url, 'https://example.com/video/1')
+  const repeat = (await saveBrief({ ...first, brief: rawRecord.brief }, first.revision)).briefs[0]
+  assert.equal(repeat.modifiedAt, first.modifiedAt)
+  assert.equal(repeat.revision, first.revision)
+  assert.deepEqual(repeat.brief, first.brief)
+})
+
 test('legacy migration preserves content, stage, fields and image; repeated opens are idempotent', async () => {
   reset(); const brief = structuredClone(initialBrief)
   brief.product.name = 'Legacy'; brief.product.image = { id: 'original-image', name: 'a.png', type: 'image/png' }

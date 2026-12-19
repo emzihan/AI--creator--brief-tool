@@ -1,3 +1,5 @@
+import { ShootingTipFields } from '../components/ShootingTipFields'
+import { shootingTipCards, blankShootingTip, withShootingTips } from '../features/brief/shootingTips'
 import { useDialogAccessibility } from '../components/useDialogAccessibility'
 import { sellingPoints } from '../../shared/aiContracts.ts'
 import { useRef, useState, type FormEvent } from 'react'
@@ -8,13 +10,14 @@ import { briefFormat, type ProductInput as Product } from '../features/brief/mod
 export function ProductInput({ product, onChange, onImage, onBack, onGenerate, onReturnToEditor }: {
   product: Product; onChange: (product: Product) => void; onImage: (file: File) => Promise<void>; onBack: () => void; onGenerate: () => void; onReturnToEditor?: () => void
 }) {
+  const [tips, setTips] = useState(() => { const saved = shootingTipCards(product); return saved.length ? saved : [blankShootingTip()] })
   const [submitted, setSubmitted] = useState(false)
   const [imageError, setImageError] = useState('')
   const [savingImage, setSavingImage] = useState(false)
   const clarification = useRef<HTMLDialogElement>(null)
   useDialogAccessibility(clarification)
   const fileInput = useRef<HTMLInputElement>(null)
-  const update = (key: keyof Omit<Product, 'image' | 'referenceUrls'>) => (value: string) => onChange({ ...product, [key]: value })
+  const update = (key: keyof Omit<Product, 'image' | 'referenceUrls' | 'shootingTips'>) => (value: string) => onChange({ ...product, [key]: value })
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -28,9 +31,9 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
       document.getElementById('product-selling-points')?.focus()
       return
     }
-    const invalidUrl = product.referenceUrls.findIndex(value => referenceError(value))
+    const invalidUrl = tips.findIndex(card => referenceError(card.url))
     if (invalidUrl !== -1) {
-      document.getElementById('input-reference-' + invalidUrl)?.focus()
+      document.getElementById('input-tip-' + tips[invalidUrl].id)?.focus()
       return
     }
     const invalidDetail = (['brandName', 'price', 'color', 'size'] as const).find(key => product[key].length > 300)
@@ -109,12 +112,11 @@ export function ProductInput({ product, onChange, onImage, onBack, onGenerate, o
         <section className="ui-panel guidelines-section grid gap-5 p-5 sm:p-6">
           <SectionTitle>Brand &amp; Content Guidelines</SectionTitle>
           <Field label="Hashtags (optional)" value={product.hashtags} onChange={update('hashtags')} />
-          <h3 className="mt-2 text-sm font-semibold">Reference TikTok URLs</h3>
-          {product.referenceUrls.map((value, index) => <Field key={index} id={'input-reference-' + index}
-            label={'Reference Video URL ' + (index + 1) + ' (optional)'} type="url" value={value}
-            error={submitted ? referenceError(value) : undefined}
-            onChange={url => onChange({ ...product, referenceUrls: product.referenceUrls.map((entry, position) => position === index ? url : entry) })} />)}
-          <div><Button small onClick={() => onChange({ ...product, referenceUrls: [...product.referenceUrls, ''] })}>Add Reference URL</Button></div>
+        </section>
+        <section className="ui-panel grid gap-4 p-5 sm:p-6" aria-label="Shooting Tips">
+          <SectionTitle>Shooting Tips</SectionTitle>
+          <p className="text-[13px] text-muted">Add a video link, your own filming instruction, or both. Empty cards are ignored.</p>
+          <ShootingTipFields cards={tips} prefix="input-tip" showErrors={submitted} onChange={cards => { setTips(cards); onChange(withShootingTips(product, cards)) }} />
         </section>
         <Actions divided><Button onClick={onBack}>← Back</Button><Button primary type="submit" disabled={savingImage}>Generate Brief →</Button></Actions>
       </form>

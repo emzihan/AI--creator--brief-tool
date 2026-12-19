@@ -8,6 +8,8 @@ export interface ImageReference {
   type: string
 }
 
+export interface ShootingTip { id: string; url: string; instruction: string }
+
 export interface ProductInput {
   brandName: string
   name: string
@@ -22,7 +24,9 @@ export interface ProductInput {
   /** Deprecated legacy data only; retained verbatim and never displayed or used. */
   mustMention?: string
   hashtags: string
+  /** Legacy URL mirror; new cards are the source of truth when present. */
   referenceUrls: string[]
+  shootingTips?: ShootingTip[]
 }
 
 export interface DraftItem {
@@ -71,13 +75,7 @@ export const initialBrief: CurrentBrief = {
   },
 }
 
-export function creativeReferences(product: ProductInput, draft: BriefDraft) {
-  const supplied = product.referenceUrls.flatMap((value, index): VideoReference[] => {
-    const url = value.trim()
-    return url ? [{ id: 'video-' + index, title: 'Reference Video ' + String(index + 1).padStart(2, '0'), description: '', url, inputIndex: index }] : []
-  })
-  return supplied.length ? supplied : draft.suggestions
-}
+export { shootingReferences as creativeReferences } from './shootingTips.ts'
 
 export function productDetails(product: ProductInput) {
   return [

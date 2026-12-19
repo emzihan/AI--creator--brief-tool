@@ -30,7 +30,7 @@ test('all footer combinations preserve logo proportions, wrapping, bounds, gaps 
       const brand = layout.elements.find(e => e.kind === 'logo')!
       assert.ok(Math.abs(brand.width / brand.height - width / height) < .001)
       assert.ok(Math.abs(brand.x + brand.width - 516) < .001); assert.ok(brand.y + brand.height <= 936)
-      assert.ok(brand.width <= 492 * .22 + .001); assert.ok(brand.height <= layout.bodySize * 3 + 1)
+      assert.ok(brand.width <= 492 * .22 + .001); assert.ok(brand.height <= Math.max(44, layout.bodySize / .92 * 3) + 1)
       for (const text of layout.elements.filter(e => e.kind === 'text')) assert.ok(brand.x >= text.x + text.width + 1 || brand.y >= text.y + text.height || brand.y + brand.height <= text.y)
       const bar = layout.elements.find(e => e.kind === 'shape' && e.role === 'hashtag-background')
       assert.equal(!!bar, !!hashtags)

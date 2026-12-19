@@ -34,14 +34,14 @@ export function Actions({ children, divided = false }: { children: ReactNode; di
   return <div className={'action-bar ' + (divided ? 'action-bar-divided' : '')}>{children}</div>
 }
 
-export function Field({ id, label, value, onChange, multiline, helper, required, error, disabled, type = 'text' }: {
+export function Field({ id, label, value, onChange, multiline, helper, required, error, disabled, placeholder, type = 'text' }: {
   id?: string; label: string; value: string; onChange: (value: string) => void
-  multiline?: boolean; helper?: string; required?: boolean; error?: string; disabled?: boolean; type?: 'text' | 'url'
+  multiline?: boolean; helper?: string; required?: boolean; error?: string; disabled?: boolean; type?: 'text' | 'url'; placeholder?: string
 }) {
   const generatedId = useId()
   const fieldId = id ?? generatedId
   const props = {
-    id: fieldId, value, required, disabled,
+    id: fieldId, value, required, disabled, placeholder,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': helper || error ? fieldId + '-hint' : undefined,
   }

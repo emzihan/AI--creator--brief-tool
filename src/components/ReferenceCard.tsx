@@ -15,7 +15,7 @@ export function ReferenceCard({ reference, videoCard = false }: { reference: Vid
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-lg bg-soft-pink text-danger">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="m9 5 11 7-11 7V5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg>
         </span>
-        <span className="grid min-w-0 flex-1 gap-1"><span className="text-sm font-semibold">{reference.title}</span><span className="text-xs text-muted">{isTikTok ? 'TikTok · Watch video' : 'Reference · Watch video'}</span></span>
+        <span className="grid min-w-0 flex-1 gap-1"><span className="text-sm font-semibold">{reference.title}</span><span className="text-xs text-muted">{isTikTok ? 'TikTok · Watch video' : 'Reference · Watch video'}</span>{reference.description.trim() && <span className="mt-2 text-sm font-normal leading-6 whitespace-pre-wrap wrap-anywhere">{reference.description}</span>}</span>
         <span aria-hidden="true" className="text-muted">↗</span>
       </a>
     </article>
@@ -34,7 +34,7 @@ export function ReferenceCard({ reference, videoCard = false }: { reference: Vid
   }
 
   return <article className={classes + ' p-3'}>
-    <h3 className="text-sm leading-[17px] font-semibold">{reference.title}</h3>
-    {reference.description && <p className="mt-1 text-[13px] leading-[18px] text-muted">{reference.description}</p>}
+    {reference.title && <h3 className="text-sm leading-[17px] font-semibold">{reference.title}</h3>}
+    {reference.description && <p className="mt-1 text-[13px] leading-[20px] whitespace-pre-wrap wrap-anywhere text-muted">{reference.description}</p>}
   </article>
 }
