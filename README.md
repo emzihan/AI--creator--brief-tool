@@ -1,84 +1,94 @@
 # AI Creator Brief Tool
 
-React, TypeScript, Vite, and Tailwind frontend with a local Node TypeScript Mock API.
+An English-language workspace for **Brand Strategy & Marketing teams** to turn product facts into a one-page TikTok creator brief. Authors can revise individual talking points, review the layout, and export a PDF or editable PowerPoint file.
 
-## Local development
+**Working local prototype · Deterministic Mock API · No live LLM or API key required**
 
-Use Node.js 24 or later. Node runs the backend and tests with its native TypeScript support.
+[Core PRD](docs/PRD_v2.0.md) · [Product specification](docs/Product_Specification_v2.0.md) · [Development roadmap](#development-roadmap) · [Getting started](#getting-started)
 
-Install the locked dependencies with pnpm, or install with npm if pnpm is unavailable.
+## Why build this?
+
+During an internship, I observed a team using ChatGPT for copy and Canva for design. A change to one selling point could mean revising the text, copying it into a template, adjusting the layout, and checking the export again.
+
+The team already had AI writing tools. **Could keeping copy and layout in sync reduce the cost of revisions without lowering content quality?** The prototype focuses on that handoff. Brand teams author the brief, and creators receive a mobile-friendly PDF.
+
+## How it works
+
+1. **Prepare.** Enter product details and selling points. Add the shooting tips and reference links agreed on by Brand Marketing and Video Production.
+2. **Review.** Start with three mock hooks and three selling point / talking point pairs. Edit directly or regenerate one item. Compare both versions before accepting a replacement.
+3. **Deliver.** Preview the actual 9:16 PDF. The layout adapts to saved edits and flags overflow. Export the PDF for creators or an editable PPTX for further design work.
+
+## Product decisions
+
+- **Keep creative judgment with the team.** Authors verify claims and choose what to keep. The tool does not independently generate shooting plans, shooting tips, or reference videos.
+- **Protect readability.** A single page gives creators a compact reference. If the content cannot fit at a readable size, export stops so the author can revise it. Dense briefs may still require rework.
+- **Test the workflow before choosing a model.** Deterministic suggestions make revision and export behavior reproducible. They can repeat and cannot establish factual accuracy or real AI quality.
+
+## Development roadmap
+
+| Status | Milestone | Scope |
+| --- | --- | --- |
+| Implemented | Draft and review | Structured input, mock generation, individual regeneration, version comparison, and manual editing |
+| Implemented | Design and delivery | Automatic layout and color extraction, brand controls, PDF preview, selectable PDF text, and editable PPTX elements |
+| Implemented | Local workspace | Save, reopen, duplicate, and manage briefs by last edit |
+| Upcoming | Workflow validation | Observe current production tasks and replay historical briefs to measure formatting effort, overflow, and Canva rework |
+| Upcoming | Real AI integration | Connect a server-side model for drafting and regeneration, validate outputs, and retain author approval |
+| Upcoming | AI MVP evaluation | Evaluate factual grounding and creative usefulness, then verify the full input-to-PDF workflow before release |
+
+### How success will be measured
+
+The primary metric is **time to a creator-ready brief**, from receiving product materials through review, corrections, and export. Compare the tool with both the team's current process and an optimized ChatGPT prompt plus Canva template. Track tool switches, formatting time, and effort across roles to detect work shifted to teammates.
+
+Blind-review final briefs for accuracy, completeness, and usefulness to creators. Serious fabricated product claims are a proposed release blocker. **Time savings and quality parity remain unverified.** [Read the validation plan](docs/Product_Specification_v2.0.md#validation).
+
+## Current limitations
+
+The workspace is local to one browser with no cloud backup. Save edits before navigating away and check that the product image appears before downloading. English is the only supported workflow, though the mock can still return Chinese text that may fail to export. [See known issues](docs/Product_Specification_v2.0.md#7-known-issues).
+
+## Getting started
+
+Use **Node.js 24 or later**, **pnpm**, and a current browser with Web Locks support. Node runs the TypeScript API and tests directly. From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
-npm run dev
+pnpm dev
 ```
 
-The development runner starts both processes. Open the frontend URL printed by Vite (normally http://127.0.0.1:5173). The Mock API listens on http://127.0.0.1:3001. Vite proxies same-origin /api calls to the API process. Stop both with Ctrl+C.
+Open the URL printed by Vite, normally [http://127.0.0.1:5173](http://127.0.0.1:5173). The [development runner](scripts/dev.mjs) starts both processes. Vite proxies `/api` to the local Node server at `http://127.0.0.1:3001`. Press **Ctrl+C** to stop both.
 
-To run processes separately, use two terminals:
+- To run separately, use `pnpm dev:api` and `pnpm dev:web` in different terminals.
+- If port 3001 is busy, run `API_PORT=3002 pnpm dev` in a POSIX shell. For separate processes, set the same `API_PORT` in both terminals.
 
-```sh
-npm run dev:api
-npm run dev:web
-```
+<details>
+<summary>Checks, browser tests, and build</summary>
 
-If port 3001 is occupied, set API_PORT to another port in both processes, or set it once when starting the combined runner. The backend binds to loopback for local development.
 
-## Checks
+| Command | Purpose |
+| --- | --- |
+| `pnpm typecheck` | Run TypeScript checks without emitting files. |
+| `pnpm test` | Run the Node test suite in `tests/`. |
+| `pnpm test:browser` | Run browser tests using Playwright Core and installed Google Chrome. |
+| `pnpm build` | Type-check the project and build the frontend into `dist/`. |
 
-```sh
-npm run typecheck
-npm test
-npm run test:browser
-npm run build
-```
+Browser tests start temporary servers. Set `CHROME_PATH` to a compatible Chromium executable if needed. The static build excludes the Node API and Vite development proxy. A hosted version would need separate API execution and routing for `/api`.
 
-Browser tests use development-only playwright-core with installed Google Chrome. Set CHROME_PATH to a compatible Chromium executable when Chrome is installed elsewhere. They start temporary API and Vite servers automatically.
+</details>
 
-The build type-checks frontend, shared contracts, backend, and tests, then builds the frontend bundle. Node runs the backend TypeScript source separately.
+## Tech stack
 
-## Mock API contracts
+| Layer | Implementation |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4 |
+| Generation | [Node HTTP API](server/api.ts), [deterministic mock service](server/mockService.ts), [shared TypeScript contracts](shared/aiContracts.ts) |
+| Local workspace | [localStorage records and Web Locks](src/features/brief/workspace.ts), [IndexedDB image storage](src/features/brief/storage.ts) |
+| PDF | [Shared layout measurements](src/features/pdf/layout.ts), pdf-lib and fontkit for generation, PDF.js for preview |
+| PowerPoint | [PptxGenJS export](src/features/pptx/exportBrief.ts) reuses the measured PDF layout |
 
-POST /api/brief accepts a product object containing name, description, keywords, price, color, size, variants (legacy), and mustMention. Name, description, and at least one Selling Point in keywords are required. It returns mode: "mock", exactly three distinct hooks (each with text), and exactly three talkingPoints (each with sellingPoint and talkingPoint). IDs, references, images, and hashtags remain application-controlled.
+<details>
+<summary>Mock API contracts</summary>
 
-POST /api/regenerate accepts product, type ("hook" or "pair"), itemId, current, and saved. current contains text for a hook, or sellingPoint and talkingPoint for a pair. saved includes three committed hooks and three committed pairs with IDs. The selected current value must match the corresponding saved item. The response contains mode: "mock", type, the same itemId, and one replacement matching that type. The frontend applies it only after Use New.
+`POST /api/brief` creates a draft. `POST /api/regenerate` returns one candidate for a saved hook or pair. Both require `mode: "mock"` in the response. The client validates responses and ignores stale results.
 
-shared/aiContracts.ts defines and validates requests and responses. Unknown fields are rejected. Generated hooks are capped at 240 characters, pair titles at 100, and explanations at 650. The mock service uses excerpts of submitted product details with deterministic presentation angles.
+See the [request and response schemas](shared/aiContracts.ts), [API handlers](server/api.ts), and [generation client](src/features/brief/generationClient.ts) for field limits, errors, and timeout behavior.
 
-Errors use { error: { code, message } }. Invalid bodies return 400, unsupported methods 405, unsupported content types 415, bodies over 128 KB 413, and service/output-validation failures 502. Errors preserve the frontend's current committed brief.
-
-## Request behavior and persistence
-
-The browser validates responses, blocks duplicate requests, aborts work when leaving the request context, and ignores stale results. A configurable request timeout defaults to 90 seconds; mock output has no artificial delay. Retry is manual. There was no retry-count limit in the previous app, so this phase adds none.
-
-Only a complete validated brief replaces the previous committed brief. Regeneration opens comparison without changing saved content. Save/Cancel, localStorage recovery, IndexedDB images, Preview, and PDF V2 continue to use committed data. An unchanged generation signature reuses the existing draft and edits. The signature includes variants, mustMention, price, color, and size, so older signatures are refreshed on the next Generate submission.
-
-## Server configuration and future deployment
-
-This phase uses deterministic mock responses and needs no provider SDK, key, or billing. Server configuration uses process environment variables, separately from Vite client variables. Never put credentials in VITE_* variables. .env files remain ignored by Git.
-
-Production hosting must provide a Node 24 API process or serverless adapter for /api/brief and /api/regenerate, plus a same-origin routing rule. Vite's development proxy is not part of the static dist output. Production deployment configuration is unchanged.
-
-Phase B can implement GenerationService with a server-only provider client. That phase must handle provider secrets, runtime validation, limits, and production endpoint access controls. Mock templates can repeat after several accepted regenerations; content is never represented as real AI output.
-
-## Phase A.1 product flow
-
-After generating, Back to Input and Return to Editor let you inspect or change inputs while keeping the committed brief. Backward navigation never calls generation. Generate Brief explicitly regenerates when its source context has changed. Preview offers Back to Edit.
-
-Create New Brief opens confirmation. Cancel keeps the current inputs, committed content, and temporary edits. Confirm replaces the single current draft and clears its IndexedDB image store. A persisted reset marker blocks normal use if cleanup is interrupted; Retry Reset completes cleanup after storage becomes available. This reset creates no draft history.
-
-Price, Color, and Size are optional free-text fields (up to 300 characters each). API requests include them; previous API requests that omit them normalize to empty strings. Their values participate in the generation signature. Saved draft versions 1 and 2 migrate to version 3. The previous combined colors/sizes value remains verbatim in an editable Colors/Sizes (legacy) field, with separate Color and Size initially empty. Migration preserves original generated content, edits, IDs, image references, and generation signature. Use Return to Editor to keep reviewing that content; Generate Brief explicitly creates content for the updated signature.
-
-Selling Points (the existing keywords field) are the primary generation requirements. Description clauses supply context for explaining each point. Every generated pair starts from a supplied point; fewer than three points yield multiple presentation angles around those points. Hooks combine a point with description context. Optional metadata remains available in the service context. Deterministic clause matching supports English and Chinese and keeps detected negations attached. It has no full semantic understanding, cannot resolve conflicting product facts, and may repeat a source detail when fewer than three are supplied. It adds no product technologies or performance claims of its own. The same complete product context is available to the future provider service.
-
-Selling Points validation rejects blank, whitespace-only, and delimiter-only input in the form and both API endpoints. A legacy draft with missing Selling Points restores with an empty field and keeps its committed content; the user must supply points before generating or regenerating. Existing generated titles are never substituted as user-provided input.
-
-The PDF product hero measures Product Description, Color, and Size as separate rows. Description is always rendered; empty Color and Size rows are omitted. Price and preserved legacy metadata use their own subsequent rows. The existing readable single-page fit and overflow warning still apply.
-
-## Content quality and Phase B generation guidance
-
-server/generationGuidance.ts defines the provider-independent instructions for future LLM integration. Hooks are short spoken openings with pain-point, curiosity, and lifestyle/POV angles. They use questions and hypothetical scenes, avoid repetitive names and feature lists, and make no invented personal testimonials. Mock scene selection uses broad use-case cues from the description.
-
-Pairs still trace to required user Selling Points. The mock uses complete supplied sentences when word overlap provides supporting detail, offers creator demonstrations, and preserves technical names and specifications in the pair. A technical name without an explanatory description receives cautious guidance to get the brand's explanation before claiming an effect. Price, Color and Size guidance uses only the supplied values. Decimal measurements and numeric commas are preserved.
-
-These rules are deterministic approximations. They cannot reliably understand a proprietary technology, infer which benefit matters most, resolve conflicting claims, paraphrase nuanced technical evidence, judge emotional resonance, or guarantee a 1–3 second speaking time. Phase B should evaluate those qualities with bilingual examples and provider output checks. The mock can cycle through a finite set of alternatives. Full source points remain in Talking Points even when their titles are shortened; unusually long input can exceed the existing output limits and requires shortening.
+</details>
