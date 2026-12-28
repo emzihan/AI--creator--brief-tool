@@ -1,4 +1,4 @@
-# AI Creator Brief Tool
+# AI Creator Brief Tool - lin changing this title
 
 An English-language workspace for **Brand Strategy & Marketing teams** to turn product facts into a one-page TikTok creator brief. Authors can revise individual talking points, review the layout, and export a PDF or editable PowerPoint file.
 
