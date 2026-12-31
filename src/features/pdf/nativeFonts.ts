@@ -41,6 +41,9 @@ export async function nativeFonts(pdf: PDFDocument, text: { value: string; font:
   pdf.registerFontkit(fontkit)
   const faces = new Map<string, Face>()
   const embedded = new Map<string, PDFFont>()
+  // Fitting profiles repeatedly ask for identical line widths. Keep exact
+  // results local to this PDF, bounded so authored text is not retained globally.
+  const widths = new Map<string, number>()
   await Promise.all(PDF_FONT_ASSETS.map(async name => faces.set(name, await load(name))))
   for (const [name, face] of faces) embedded.set(name, await pdf.embedFont(face.bytes, { subset: true, features }))
   function runs(value: string, spec: FontSpec) {
@@ -56,7 +59,15 @@ export async function nativeFonts(pdf: PDFDocument, text: { value: string; font:
     }
     return result
   }
-  function measure(value: string, spec: FontSpec) { return runs(value, spec).reduce((sum, run) => sum + run.pdf.widthOfTextAtSize(run.text, spec.size), 0) }
+  function measure(value: string, spec: FontSpec) {
+    const key = JSON.stringify([spec.family, spec.weight, spec.size, value])
+    const cached = widths.get(key)
+    if (cached !== undefined) return cached
+    const width = runs(value, spec).reduce((sum, run) => sum + run.pdf.widthOfTextAtSize(run.text, spec.size), 0)
+    if (widths.size >= 4096) widths.delete(widths.keys().next().value!)
+    widths.set(key, width)
+    return width
+  }
   function ink(value: string, spec: FontSpec) {
     let ascent = 0, descent = 0
     for (const run of runs(value, spec)) for (const glyph of run.face.font.layout(run.text, features).glyphs) {
