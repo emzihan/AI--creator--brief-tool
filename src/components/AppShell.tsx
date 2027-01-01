@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { DevelopmentProvider } from './DevelopmentProvider'
 
 const steps = ['Product Input', 'Edit Content', 'Preview & Export'] as const
 export type Step = 0 | 1 | 2 | 3 | 4
@@ -21,6 +22,7 @@ export function AppShell({ step, children, onCreateNew, onHome, onLibrary }: { s
           <path d="M12 13h12M12 19h12M12 25h7" stroke="white" strokeWidth="2" strokeLinecap="round" />
         </svg>Creator Brief</button>
         <div className="flex flex-wrap items-center gap-2">
+        {import.meta.env.DEV && <DevelopmentProvider />}
         {onLibrary && <button type="button" className="ui-button ui-button-tertiary" onClick={onLibrary}>My Briefs</button>}
         {onCreateNew ? <button type="button" className="ui-button ui-button-secondary" onClick={onCreateNew}>Create New Brief</button>
           : <span className="header-caption">Made for creator marketing</span>}

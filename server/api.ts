@@ -4,6 +4,7 @@ import {
   parseRegenerateResponse, validateReplacement, type ApiErrorBody,
 } from '../shared/aiContracts.ts'
 import { mockService, type GenerationService } from './mockService.ts'
+import { AIServiceError, type ProviderStatus } from './aiService.ts'
 
 const BODY_LIMIT = 128 * 1024
 function reply(response: ServerResponse, status: number, body: unknown) {
@@ -25,8 +26,11 @@ async function readBody(request: IncomingMessage) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown }
   catch { throw new ContractError('Request body must be valid JSON.') }
 }
-export function createApiServer(service: GenerationService = mockService) {
+export function createApiServer(service: GenerationService = mockService, options: { development?: boolean; status?: ProviderStatus } = {}) {
   return createServer(async (request, response) => {
+    if (options.development && request.url === '/api/development/provider' && request.method === 'GET') {
+      reply(response, 200, options.status ?? { provider: 'mock', readiness: 'ready' }); return
+    }
     if (request.url !== '/api/brief' && request.url !== '/api/regenerate') {
       error(response, 404, 'NOT_FOUND', 'API endpoint not found.'); return
     }
@@ -55,8 +59,9 @@ export function createApiServer(service: GenerationService = mockService) {
       } else {
         reply(response, 200, parseBriefResponse(await service.generate(input.value)))
       }
-    } catch {
-      error(response, 502, 'GENERATION_FAILED', 'Mock generation could not complete. Your saved content is unchanged. Please retry.')
+    } catch (failure) {
+      if (failure instanceof AIServiceError) error(response, failure.status, failure.code, failure.message)
+      else error(response, 502, 'GENERATION_FAILED', 'Generation could not complete. Your saved content is unchanged. Please retry.')
     }
   })
 }

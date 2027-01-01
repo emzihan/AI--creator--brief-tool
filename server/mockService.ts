@@ -1,8 +1,10 @@
 import {
   parseBriefResponse, parseRegenerateResponse, validateReplacement, sellingPoints,
-  type BriefRequest, type BriefResponse, type RegenerateRequest, type RegenerateResponse,
+  type BriefRequest, type RegenerateRequest,
 } from '../shared/aiContracts.ts'
 import { HOOK_ANGLES } from './generationGuidance.ts'
+import type { GenerationService } from './aiService.ts'
+export type { GenerationService } from './aiService.ts'
 
 function concise(value: string, max: number) {
   const text = value.trim().replace(/\s+/gu, ' ')
@@ -149,11 +151,6 @@ function selectedPoint(request: RegenerateRequest) {
     index,
   }
 }
-export interface GenerationService {
-  generate(request: BriefRequest): Promise<BriefResponse>
-  regenerate(request: RegenerateRequest): Promise<RegenerateResponse>
-}
-
 export const mockService: GenerationService = {
   async generate(request) {
     const points = sellingPoints(request.product.keywords)
